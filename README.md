@@ -78,31 +78,36 @@
 <a id="preview"></a>
 ## 📱 界面预览
 
-<table>
-  <tr>
-    <td align="center" width="50%"><b>聊天首页（无 AI 气泡纯净排版）</b></td>
-    <td align="center" width="50%"><b>创作台（三列工具卡 + 动态参数面板）</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshot-chat.png" alt="聊天页" width="100%"></td>
-    <td><img src="docs/screenshot-studio.png" alt="创作台" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>我的（头像卡 + 双列设置入口）</b></td>
-    <td align="center"><b>手机端（局域网 / APK 通用）</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshot-profile.png" alt="我的页" width="100%"></td>
-    <td>
-      <table>
-        <tr>
-          <td align="center"><img src="docs/screenshot-mobile-chat.png" alt="手机端聊天" width="100%"></td>
-          <td align="center"><img src="docs/screenshot-mobile-studio.png" alt="手机端创作台" width="100%"></td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+> 电脑端与手机端共用同一套界面：**墨绿暗色 / 暖纸亮色**双主题、无气泡宽文字对话；手机连同一 Wi-Fi 打开地址即可使用。
+
+### 🖥️ 桌面端
+
+**灵感对话 · 无 AI 气泡，宽文字更顺眼**
+
+![聊天首页 · 无气泡宽文字对话](docs/screenshot-chat.png)
+
+**全能创作台 · 三列工具卡 + 动态参数面板**
+
+![创作台 · 模式切换与动态参数](docs/screenshot-studio.png)
+
+**我的 · 头像卡 + 双列设置入口**
+
+![我的页 · API 配置与模型选择](docs/screenshot-profile.png)
+
+### 📱 手机端（局域网 / APK 通用）
+
+![手机端界面 · 聊天首页 / 创作台 / 我的](docs/preview-mobile.png)
+
+<details>
+<summary>查看单张手机端原始截图</summary>
+
+![手机端聊天首页](docs/screenshot-mobile-chat.png)
+
+![手机端创作台](docs/screenshot-mobile-studio.png)
+
+![手机端我的页](docs/screenshot-mobile-profile.png)
+
+</details>
 
 ---
 
