@@ -19,6 +19,19 @@ initGA()
 initErrorListeners()
 
 // 等当前语言包加载完再挂载，避免非中文用户首屏先闪一下中文
+function dismissBootSplash() {
+  const boot = document.getElementById('yc-boot')
+  if (!boot) return
+  requestAnimationFrame(() => {
+    boot.classList.add('yc-boot--done')
+    window.setTimeout(() => boot.remove(), 600)
+  })
+}
+
 ensureLocale(currentLang.value).finally(() => {
   createApp(App).mount('#app')
+  dismissBootSplash()
 })
+
+// 兜底：即使前端初始化异常，也不让启动屏永远挡在页面上
+window.setTimeout(dismissBootSplash, 12000)

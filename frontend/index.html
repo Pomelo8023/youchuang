@@ -6,8 +6,15 @@
     name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
   />
-  <meta name="theme-color" content="#FAF9F6" />
-  <title>柚创 · Pomelo</title>
+  <meta name="theme-color" content="#0E1210" />
+  <meta name="description" content="柚创 YouChuang —— 本地优先、无广告、开源免费的多模态 AI 创作工作台：图片、视频、短剧、多镜头、数字人、诗歌流水线，一套界面全部搞定。" />
+  <meta property="og:title" content="柚创 YouChuang · 本地优先的 AI 创作工作台" />
+  <meta property="og:description" content="多模型自由切换 · 短剧/多镜头/数字人/诗歌流水线内置 · 数据与密钥只保存在你自己的机器上。" />
+  <meta property="og:type" content="website" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" href="/icon.png" />
+  <title>柚创 · YouChuang</title>
   <script>
     // 防止主题闪烁：页面加载前设置主题
     (function() {
@@ -18,23 +25,152 @@
           resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.setAttribute('data-theme', resolved);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', resolved === 'light' ? '#F7F6F0' : '#0E1210');
       } catch(e) {}
     })();
   </script>
   <style>
     html, body {
-      background: #FAF9F6;
+      background: #0E1210;
       margin: 0;
       padding: 0;
       font-family: "寒蝉全圆体", "ChillRoundF", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
     }
-    /* 暗色主题时切换背景 */
-    html[data-theme="dark"] body {
-      background: #121212;
+    html[data-theme="light"], html[data-theme="light"] body { background: #F7F6F0; }
+
+    /* ── 启动屏（首屏资源就绪前显示，挂载后淡出） ── */
+    #yc-boot {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #0E1210;
+      background-image:
+        radial-gradient(760px 520px at 50% 36%, rgba(122, 155, 122, 0.20), transparent 64%),
+        radial-gradient(520px 380px at 84% 86%, rgba(232, 154, 94, 0.10), transparent 60%);
+      color: #ECF0EA;
+      opacity: 1;
+      transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), visibility 480ms;
+    }
+    html[data-theme="light"] #yc-boot {
+      background-color: #F7F6F0;
+      background-image:
+        radial-gradient(760px 520px at 50% 36%, rgba(122, 155, 122, 0.20), transparent 64%),
+        radial-gradient(520px 380px at 84% 86%, rgba(232, 154, 94, 0.12), transparent 60%);
+      color: #26302A;
+    }
+    #yc-boot.yc-boot--done { opacity: 0; visibility: hidden; pointer-events: none; }
+    #yc-boot .yc-boot-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      transform: translateY(-4vh);
+      animation: yc-boot-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #yc-boot .yc-boot-logo {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    #yc-boot .yc-boot-logo::before {
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 34px;
+      background: radial-gradient(circle at 50% 45%, rgba(122, 155, 122, 0.34), transparent 68%);
+      filter: blur(8px);
+      animation: yc-boot-glow 2.6s ease-in-out infinite;
+    }
+    #yc-boot .yc-boot-logo img {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      animation: yc-boot-float 3.6s ease-in-out infinite;
+    }
+    #yc-boot .yc-boot-name {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      padding-left: 0.18em;
+      line-height: 1.3;
+    }
+    #yc-boot .yc-boot-en {
+      margin-top: 4px;
+      font-size: 10px;
+      letter-spacing: 0.46em;
+      padding-left: 0.46em;
+      opacity: 0.56;
+      font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      text-transform: uppercase;
+    }
+    #yc-boot .yc-boot-bar {
+      margin-top: 26px;
+      width: 152px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(128, 150, 132, 0.18);
+      overflow: hidden;
+      position: relative;
+    }
+    #yc-boot .yc-boot-bar i {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 44%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #9BC19A, #E89A5E, transparent);
+      animation: yc-boot-bar 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    #yc-boot .yc-boot-tip {
+      margin-top: 14px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      opacity: 0.52;
+    }
+    @keyframes yc-boot-in {
+      from { opacity: 0; transform: translateY(calc(-4vh + 10px)) scale(0.98); }
+      to { opacity: 1; transform: translateY(-4vh) scale(1); }
+    }
+    @keyframes yc-boot-bar {
+      0% { left: -44%; }
+      100% { left: 100%; }
+    }
+    @keyframes yc-boot-glow {
+      0%, 100% { opacity: 0.55; transform: scale(0.96); }
+      50% { opacity: 0.95; transform: scale(1.06); }
+    }
+    @keyframes yc-boot-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #yc-boot * { animation: none !important; }
     }
   </style>
 </head>
 <body>
+  <div id="yc-boot" aria-hidden="true">
+    <div class="yc-boot-inner">
+      <div class="yc-boot-logo">
+        <img src="/icon.png" alt="柚创" onerror="this.style.display='none'" />
+      </div>
+      <div class="yc-boot-name">柚创</div>
+      <div class="yc-boot-en">YOUCHUANG</div>
+      <div class="yc-boot-bar"><i></i></div>
+      <div class="yc-boot-tip">本地优先 · 无广告 · 正在唤醒创作台</div>
+    </div>
+  </div>
   <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

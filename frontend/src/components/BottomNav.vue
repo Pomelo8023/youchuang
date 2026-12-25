@@ -103,24 +103,24 @@ onMounted(() => {
 }
 
 .yc-bottom-nav {
-  max-width: 420px;
+  max-width: 440px;
   margin: 0 auto;
   border-radius: 999px;
-  border: 1px solid var(--yc-border);
+  border: 1px solid var(--yc-border-strong);
   background: var(--yc-card);
-  background: color-mix(in srgb, var(--yc-card) 88%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  background: color-mix(in srgb, var(--yc-card) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 14px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .yc-bottom-nav-content {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  height: 58px;
+  height: 60px;
   margin: 0 auto;
-  gap: 6px;
+  gap: 4px;
   padding: 0 8px;
 }
 
@@ -137,11 +137,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 18px;
+  gap: 7px;
+  padding: 9px 20px;
   border-radius: 999px;
   color: var(--yc-text-tertiary);
-  transition: background-color 200ms var(--yc-ease), color 200ms var(--yc-ease), box-shadow 200ms var(--yc-ease), padding 200ms var(--yc-ease);
+  transition: background-color 220ms var(--yc-ease), color 220ms var(--yc-ease), box-shadow 220ms var(--yc-ease), padding 220ms var(--yc-ease-out), transform 220ms var(--yc-ease-out);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -150,18 +150,24 @@ onMounted(() => {
 .yc-bottom-nav-item:hover .yc-bottom-nav-pill {
   color: var(--yc-text-primary);
   background-color: var(--yc-surface);
+  transform: translateY(-1px);
 }
 
 .yc-bottom-nav-item--active .yc-bottom-nav-pill,
 .yc-bottom-nav-item--active:hover .yc-bottom-nav-pill {
-  background-color: var(--yc-brand);
+  background: var(--yc-gradient-brand);
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(122, 155, 122, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(122, 155, 122, 0.34);
+  transform: translateY(-1px);
+}
+
+.yc-bottom-nav-item--active .yc-bottom-nav-pill svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
 }
 
 .yc-bottom-nav-label {
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 </style>

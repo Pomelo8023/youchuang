@@ -1461,30 +1461,35 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 28px 20px 24px;
+  padding: 30px 20px 26px;
   margin-bottom: 24px;
-  border-radius: 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(420px 180px at 50% -20%, rgba(122, 155, 122, 0.18), transparent 70%),
+    var(--yc-card);
+  overflow: hidden;
 }
 
 .yc-profile-avatar {
-  width: 68px;
-  height: 68px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(122, 155, 122, 0.2), rgba(122, 155, 122, 0.08));
-  border: 2px solid rgba(122, 155, 122, 0.3);
+  background: linear-gradient(135deg, rgba(122, 155, 122, 0.26), rgba(122, 155, 122, 0.08));
+  border: 2px solid rgba(122, 155, 122, 0.42);
+  box-shadow: 0 0 0 6px rgba(122, 155, 122, 0.08), 0 10px 24px rgba(0, 0, 0, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--yc-brand);
 }
 
-.yc-profile-name { font-size: 20px; font-weight: 600; color: var(--yc-text-primary); }
+.yc-profile-name { font-size: 21px; font-weight: 700; color: var(--yc-text-primary); letter-spacing: 0.02em; }
 .yc-profile-email { font-size: 13px; color: var(--yc-text-tertiary); }
 
 .yc-profile-stats {
   display: flex;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 14px;
   width: 100%;
   justify-content: center;
 }
@@ -1500,10 +1505,12 @@ onMounted(() => {
   border: 1px solid var(--yc-border);
   color: var(--yc-text-secondary);
 }
+.yc-login-btn:hover { border-color: var(--yc-brand); color: var(--yc-brand-light); }
 .yc-login-btn--solid {
-  background: var(--yc-brand);
+  background: var(--yc-gradient-brand);
   color: #FFFFFF;
-  border-color: var(--yc-brand);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(122, 155, 122, 0.28);
 }
 .yc-logout-btn {
   padding: 6px 16px;
@@ -1523,27 +1530,34 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   padding: 12px 20px;
-  background: var(--yc-surface);
+  background: color-mix(in srgb, var(--yc-surface) 86%, transparent);
   border: 1px solid var(--yc-border);
-  border-radius: 14px;
+  border-radius: 16px;
   flex: 1;
   max-width: 160px;
   cursor: pointer;
   font-family: inherit;
-  min-height: 72px;
+  min-height: 76px;
+  transition: transform 220ms var(--yc-ease-out), border-color 220ms var(--yc-ease), background-color 220ms var(--yc-ease);
+}
+.yc-profile-stat:hover {
+  transform: translateY(-2px);
+  border-color: var(--yc-border-hover);
+  background: var(--yc-brand-soft);
 }
 
-.yc-profile-stat-value { font-size: 24px; font-weight: 700; color: var(--yc-brand); }
+.yc-profile-stat-value { font-size: 25px; font-weight: 700; color: var(--yc-brand-light); line-height: 1.2; }
+[data-theme="light"] .yc-profile-stat-value { color: var(--yc-brand); }
 .yc-profile-stat-label { font-size: 12px; color: var(--yc-text-tertiary); }
 
 .yc-profile-settings { display: flex; flex-direction: column; gap: 20px; }
 .yc-profile-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
 .yc-profile-group-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--yc-text-secondary);
-  letter-spacing: 0.5px;
-  padding-left: 2px;
+  color: var(--yc-text-tertiary);
+  letter-spacing: 0.12em;
+  padding-left: 4px;
 }
 
 .yc-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1553,14 +1567,19 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--yc-card);
+  background: color-mix(in srgb, var(--yc-card) 90%, transparent);
   border: 1px solid var(--yc-border);
   border-radius: 16px;
   cursor: pointer;
   min-height: 64px;
-  transition: border-color 180ms var(--yc-ease), background-color 180ms var(--yc-ease), transform 180ms var(--yc-ease);
+  transition: border-color 200ms var(--yc-ease), background-color 200ms var(--yc-ease), transform 200ms var(--yc-ease-out), box-shadow 200ms var(--yc-ease);
 }
-.yc-profile-setting-card:hover { border-color: var(--yc-border-hover); }
+.yc-profile-setting-card:hover {
+  border-color: var(--yc-border-hover);
+  background: var(--yc-card-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--yc-shadow-1);
+}
 
 .yc-profile-grid .yc-profile-setting-card {
   position: relative;

@@ -12,12 +12,18 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Pomelo8023/youchuang/releases/latest"><img alt="Download Windows EXE" src="https://img.shields.io/badge/Download-Windows%20EXE%20%E2%80%94%20%E5%85%8D%E5%AE%89%E8%A3%85%E5%8D%B3%E7%94%A8-7A9B7A?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/Pomelo8023/youchuang"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/Pomelo8023/youchuang?style=for-the-badge&logo=github&color=E89A5E"></a>
+</p>
+
+<p align="center">
   <b>本地优先 · 无广告 · 像 App 一样干净的 AI 创作工作台</b><br>
   灵感对话 → 图片 / 视频生成 → 短剧 / 多镜头 / 数字人 / 诗歌流水线 → 配音字幕合成 · 电脑与局域网手机端通用
 </p>
 
 <p align="center">
-  <a href="#quickstart">⬇️ 快速开始</a> ·
+  <a href="#desktop-exe">⬇️ 桌面版下载</a> ·
+  <a href="#quickstart">🚀 快速开始</a> ·
   <a href="#what">✨ 这是什么</a> ·
   <a href="#features">🎯 核心亮点</a> ·
   <a href="#preview">📱 界面预览</a> ·
@@ -64,7 +70,8 @@
 | ⏸️ **检查点暂停与恢复** | 流水线支持检查点暂停（`CheckpointPause`），手动确认分步产物后再继续，也可在中断后恢复 |
 | 🔊 **配音、字幕与合成** | Edge-TTS 免费语音合成、音色目录、SRT 字幕生成与烧录、水印开关、MoviePy 隔离临时音频合成（并发不串音） |
 | 📡 **实时进度与后台队列** | WebSocket 实时进度推送 + 断线指数退避重连，页面隐藏时暂停轮询；任务离开页面云端继续跑，支持停止、续传、删除与模型切换 |
-| 📲 **多端与多语言** | 响应式桌面/移动界面、暗色暖黑与亮色暖白双主题、本地圆体字体；内置多语言 i18n 懒加载；支持局域网手机浏览器直接访问或 Capacitor 打包 APK |
+| 📲 **多端与多语言** | 响应式桌面/移动界面、**墨绿抹茶暗色 + 暖纸亮色**双主题、本地圆体字体；内置多语言 i18n 懒加载；支持局域网手机浏览器直接访问或 Capacitor 打包 APK |
+| 🖥️ **桌面版体验** | Windows 免安装 EXE：启动画面 + 无黑框控制台 + 系统托盘图标（左键打开、右键退出）+ 自动打开浏览器，配置/作品/日志全部保存在 exe 同级目录 |
 
 ---
 
@@ -73,12 +80,27 @@
 
 <table>
   <tr>
-    <td align="center"><b>聊天首页（无 AI 气泡纯净排版）</b></td>
-    <td align="center"><b>创作台（三列工具卡 + 动态参数面板）</b></td>
+    <td align="center" width="50%"><b>聊天首页（无 AI 气泡纯净排版）</b></td>
+    <td align="center" width="50%"><b>创作台（三列工具卡 + 动态参数面板）</b></td>
   </tr>
   <tr>
     <td><img src="docs/screenshot-chat.png" alt="聊天页" width="100%"></td>
     <td><img src="docs/screenshot-studio.png" alt="创作台" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>我的（头像卡 + 双列设置入口）</b></td>
+    <td align="center"><b>手机端（局域网 / APK 通用）</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshot-profile.png" alt="我的页" width="100%"></td>
+    <td>
+      <table>
+        <tr>
+          <td align="center"><img src="docs/screenshot-mobile-chat.png" alt="手机端聊天" width="100%"></td>
+          <td align="center"><img src="docs/screenshot-mobile-studio.png" alt="手机端创作台" width="100%"></td>
+        </tr>
+      </table>
+    </td>
   </tr>
 </table>
 
@@ -89,15 +111,16 @@
 
 不想配置 Python 和 FFmpeg 环境？可以直接使用打包好的 Windows 桌面版：
 
-1. 在 [GitHub Releases](https://github.com/Pomelo8023/youchuang/releases) 下载 `YouChuang-windows-x64.zip`（约 116 MB）。
+1. 在 [GitHub Releases](https://github.com/Pomelo8023/youchuang/releases/latest) 下载 `YouChuang-windows-x64.zip`（约 119 MB，内含 Python 运行时与 FFmpeg，无需安装任何环境）。
 2. 解压到**桌面或 D 盘**（不要放进需要管理员权限的 `C:\Program Files`）。
-3. 双击文件夹里的 **`YouChuang.exe`**，稍等几秒会自动打开默认浏览器进入创作界面。
-4. 首次运行若出现蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」；若需手机连同一 Wi-Fi 访问，防火墙弹窗请勾选「专用网络」并允许。
-5. 打开网页右上角「我的 → API Key / 供应商」，直接填写你的模型 Key 即可开始使用。
+3. 双击文件夹里的 **`YouChuang.exe`**：先出现品牌启动画面，几秒后自动打开默认浏览器进入创作界面（没有黑色控制台窗口）。
+4. 启动后程序常驻**系统托盘**（右下角柚子图标）：左键重新打开页面，右键「退出柚创」才会真正停止服务。
+5. 首次运行若出现蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」；若需手机连同一 Wi-Fi 访问，防火墙弹窗请勾选「专用网络」并允许。
+6. 打开网页「我的 → API Key / 供应商」，直接填写你的模型 Key 即可开始使用。
 
-**便携设计**：所有配置（`.youchuang_config/`）、作品（`.working_dir/`）和日志（`logs/`）都保存在 `YouChuang.exe` 同级目录，重启不丢；搬电脑直接整文件夹复制即可。默认端口 8765 被占用时会自动顺延到空闲端口（控制台会显示实际地址）。
+**便携设计**：所有配置（`.youchuang_config/`）、作品（`.working_dir/`）和日志（`logs/`）都保存在 `YouChuang.exe` 同级目录，重启不丢；搬电脑直接整文件夹复制即可。默认端口 8765 被占用时会自动顺延到空闲端口，实际地址会记在 `logs/stdio.log` 里。
 
-也可以自己打包源码：安装依赖后执行 `powershell -ExecutionPolicy Bypass -File scripts/build_exe.ps1`（或直接用 `python desktop_launcher.py` 运行桌面启动器；EXE 自检可运行 `YouChuang.exe --self-test --no-browser`）。
+也可以自己打包源码：安装依赖后执行 `powershell -ExecutionPolicy Bypass -File scripts/build_exe.ps1`（脚本会用 `scripts/make_desktop_assets.py` 生成图标与启动画面，再交给 PyInstaller 打包；也可直接用 `python desktop_launcher.py` 运行桌面启动器）。EXE 自检：`YouChuang.exe --self-test --no-browser`，结果写入同级 `logs/selftest.json`。
 
 ---
 
@@ -194,6 +217,8 @@ flowchart LR
 ```text
 youchuang/
 ├── server.py                  # FastAPI 入口、中间件、静态资源挂载与 uvicorn 启动
+├── desktop_launcher.py        # 桌面版启动器（启动画面 / 托盘图标 / 自动开浏览器 / --self-test）
+├── youchuang.spec             # PyInstaller 打包配置（onedir 绿色版，无控制台窗口）
 ├── core/
 │   ├── api/                   # 模型 HTTP 会话、重试、网关调用
 │   ├── audio/                 # Edge-TTS 语音合成与音色目录
@@ -209,7 +234,10 @@ youchuang/
 ├── static/                    # 已构建的前端产物（直接运行无需 Node）与本地字体
 ├── resource/                  # 字幕烧录字体与预设资源
 ├── deploy/nginx_youchuang.conf # Nginx 反代参考（含 WebSocket 与 SSE 配置）
-├── scripts/                   # 清理旧任务、回归脚本等运维工具
+├── scripts/
+│   ├── build_exe.ps1          # 一键打包 Windows EXE（准备 ffmpeg → 生成图标/启动画面 → PyInstaller → zip）
+│   ├── make_desktop_assets.py # 生成深色圆角应用图标与 640×360 启动画面
+│   └── ...                    # 清理旧任务、回归脚本等运维工具
 ├── tests/                     # pytest 测试集（当前 361 项）
 └── scripts/ci.example.yml   # CI 模板（复制到 .github/workflows/ci.yml 启用）：pytest + 前端类型检查与构建
 ```

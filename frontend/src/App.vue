@@ -258,20 +258,47 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  background: var(--yc-bg);
+  background: transparent;
   color: var(--yc-text-primary);
   overflow: hidden;
+  position: relative;
+}
+
+/* 顶部一抹很淡的抹茶光晕，增加纵深又不抢内容 */
+.yc-app::before {
+  content: '';
+  position: absolute;
+  top: -160px;
+  left: 50%;
+  width: min(680px, 92vw);
+  height: 320px;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(122, 155, 122, 0.16), transparent 100%);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .yc-header {
   flex-shrink: 0;
-  height: 54px;
+  height: 56px;
   z-index: 100;
   background: var(--yc-bg);
-  background: color-mix(in srgb, var(--yc-bg) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--yc-bg) 74%, transparent);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
   border-bottom: 1px solid var(--yc-border);
+  position: relative;
+}
+
+.yc-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(122, 155, 122, 0.35), rgba(232, 154, 94, 0.22), transparent);
+  pointer-events: none;
 }
 
 .yc-header-content {
@@ -279,7 +306,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   height: 100%;
-  max-width: 900px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 0 20px;
 }
@@ -291,61 +318,78 @@ onUnmounted(() => {
 }
 
 .yc-header-brand-btn {
-  padding: 0 8px;
+  padding: 0 10px;
   min-height: 48px;
   display: flex;
   align-items: center;
+  gap: 2px;
   cursor: pointer;
+  border-radius: var(--yc-radius-md);
+}
+
+.yc-header-brand-btn:hover .yc-header-logo {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.yc-header-logo {
+  transition: transform 300ms var(--yc-ease-out);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.2));
 }
 
 .yc-header-brand {
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.06em;
   color: var(--yc-text-primary);
 }
 
 .yc-header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .yc-header-btn {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--yc-radius-md);
+  border-radius: 14px;
   color: var(--yc-text-tertiary);
   transition: all var(--yc-dur) var(--yc-ease);
   flex-shrink: 0;
 }
 
 .yc-header-btn:hover {
-  color: var(--yc-text-primary);
-  background: var(--yc-surface);
+  color: var(--yc-brand-light);
+  background: var(--yc-brand-soft);
+  transform: translateY(-1px);
+}
+
+.yc-header-btn:active {
+  transform: scale(0.94);
 }
 
 .yc-main {
   flex: 1;
   overflow: hidden;
   position: relative;
+  z-index: 1;
 }
 
 .yc-tab-fade-enter-active,
 .yc-tab-fade-leave-active {
-  transition: opacity 260ms var(--yc-ease), transform 260ms var(--yc-ease);
+  transition: opacity 300ms var(--yc-ease-out), transform 300ms var(--yc-ease-out);
 }
 
 .yc-tab-fade-enter-from {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(10px) scale(0.995);
 }
 
 .yc-tab-fade-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-10px) scale(0.995);
 }
 </style>

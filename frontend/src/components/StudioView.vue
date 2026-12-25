@@ -1344,10 +1344,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.yc-studio { height: 100%; overflow-y: auto; padding: 16px; max-width: 960px; margin: 0 auto; }
-.yc-studio-header { margin-bottom: 16px; }
-.yc-studio-title { font-size: 24px; font-weight: 700; color: var(--yc-text-primary); margin-bottom: 4px; }
-.yc-studio-subtitle { font-size: 14px; color: var(--yc-text-tertiary); }
+.yc-studio { height: 100%; overflow-y: auto; padding: 18px 16px 24px; max-width: 980px; margin: 0 auto; }
+.yc-studio-header { margin-bottom: 18px; }
+.yc-studio-title { font-size: 26px; font-weight: 700; color: var(--yc-text-primary); margin-bottom: 4px; letter-spacing: 0.02em; line-height: 1.3; }
+.yc-studio-subtitle { font-size: 13px; color: var(--yc-text-tertiary); letter-spacing: 0.08em; }
 
 .yc-studio-task-list-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -1355,19 +1355,27 @@ onUnmounted(() => {
   background: var(--yc-surface); border: 1px solid var(--yc-border);
   color: var(--yc-text-secondary); font-size: 14px; font-weight: 500;
   cursor: pointer; margin-bottom: 12px; min-height: 48px;
+  transition: all 220ms var(--yc-ease);
 }
 .yc-studio-task-list-btn:hover {
-  border-color: var(--yc-brand); color: var(--yc-brand);
+  border-color: var(--yc-border-hover); color: var(--yc-brand-light);
+  background: var(--yc-brand-soft);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
 
 .yc-studio-quick-actions {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px; margin-bottom: 14px;
+  gap: 10px; margin-bottom: 16px;
 }
 .yc-studio-quick-actions .yc-studio-task-list-btn {
-  position: relative; margin-bottom: 0; border-radius: 14px;
-  padding: 10px 8px; min-height: 44px; font-size: 13px;
-  background: var(--yc-card); white-space: nowrap;
+  position: relative; margin-bottom: 0; border-radius: 16px;
+  padding: 10px 8px; min-height: 48px; font-size: 13px;
+  background: color-mix(in srgb, var(--yc-card) 86%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .yc-studio-quick-actions .yc-studio-task-list-btn svg {
   color: var(--yc-brand);
@@ -1406,24 +1414,31 @@ onUnmounted(() => {
 .yc-studio-mode-tabs::-webkit-scrollbar { display: none; }
 .yc-studio-mode-tab {
   flex-shrink: 0; padding: 8px 18px; border-radius: 20px;
-  background: var(--yc-card); border: 1px solid var(--yc-border);
+  background: color-mix(in srgb, var(--yc-card) 84%, transparent);
+  border: 1px solid var(--yc-border);
   color: var(--yc-text-tertiary); font-size: 13px; cursor: pointer;
   min-height: 44px; white-space: nowrap;
-  transition: background-color 180ms var(--yc-ease), color 180ms var(--yc-ease), border-color 180ms var(--yc-ease), box-shadow 180ms var(--yc-ease);
+  transition: background-color 200ms var(--yc-ease), color 200ms var(--yc-ease), border-color 200ms var(--yc-ease), box-shadow 200ms var(--yc-ease), transform 200ms var(--yc-ease-out);
 }
 .yc-studio-mode-tab:hover:not(.yc-studio-mode-tab--active) {
   border-color: var(--yc-border-hover); color: var(--yc-text-primary);
+  background: var(--yc-surface);
+  transform: translateY(-1px);
 }
 .yc-studio-mode-tab--active {
-  background: linear-gradient(135deg, var(--yc-brand-light), var(--yc-brand));
+  background: var(--yc-gradient-brand);
   color: #FFFFFF; border-color: transparent;
-  box-shadow: 0 4px 12px rgba(122, 155, 122, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(122, 155, 122, 0.32);
+  transform: translateY(-1px);
 }
 
 .yc-studio-mode-panel {
-  background: var(--yc-card); border: 1px solid var(--yc-border);
-  border-radius: 18px; overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  background: color-mix(in srgb, var(--yc-card) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--yc-border);
+  border-radius: 22px; overflow: hidden;
+  box-shadow: var(--yc-shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .yc-studio-form-content { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .yc-studio-form-field { display: flex; flex-direction: column; gap: 8px; }

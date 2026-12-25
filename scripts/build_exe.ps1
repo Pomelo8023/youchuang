@@ -13,6 +13,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 & $Python -c "import fastapi, uvicorn, moviepy, imageio_ffmpeg, edge_tts, dotenv, PIL; print('runtime deps ok')"
 if ($LASTEXITCODE -ne 0) { throw "缺少运行依赖，请先执行: pip install -r requirements.txt" }
+& $Python -c "import pystray, tkinter" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "安装托盘依赖 pystray（仅打包用，不影响服务端）..."
+    & $Python -m pip install "pystray>=0.19.5"
+}
 
 Write-Host "=== [2/6] 准备内置 ffmpeg / ffprobe ===" -ForegroundColor Green
 $ffBinDir = Join-Path $root "build\ffmpeg_bin"
@@ -49,10 +54,43 @@ if (Test-Path $ffprobeTarget) {
     Write-Warning "未能准备 ffprobe.exe，时长/流探测将依赖 ffmpeg 回退或系统 PATH"
 }
 
-Write-Host "=== [3/6] 生成 Windows 图标 ===" -ForegroundColor Green
+Write-Host "=== [3/6] 生成桌面图标与启动画面 ===" -ForegroundColor Green
+& $Python (Join-Path $root "scripts\make_desktop_assets.py")
 $icoPath = Join-Path $root "build\youChuang.ico"
-& $Python -c "from PIL import Image; im = Image.open(r'static/icon.png').convert('RGBA'); im.save(r'$icoPath', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+$splashPath = Join-Path $root "build\splash.png"
 if (-not (Test-Path $icoPath)) { throw "图标生成失败" }
+if (-not (Test-Path $splashPath)) { throw "启动画面生成失败" }
+
+# 准备 Tcl/Tk 脚本库（供 EXE 内置 tkinter 渲染启动画面；复制 Git 自带的 8.6 脚本库并放宽版本校验）
+$tcltkDir = Join-Path $root "build\tcltk"
+if (-not (Test-Path (Join-Path $tcltkDir "tcl8.6\init.tcl"))) {
+    $cands = @()
+    $gitCmd = Get-Command git -ErrorAction SilentlyContinue
+    if ($gitCmd) {
+        $gitRoot = Split-Path (Split-Path $gitCmd.Source -Parent) -Parent
+        $cands += (Join-Path $gitRoot "mingw64\lib")
+    }
+    $cands += "C:\Program Files\Git\mingw64\lib"
+    foreach ($cand in $cands) {
+        if ((Test-Path (Join-Path $cand "tcl8.6\init.tcl")) -and (Test-Path (Join-Path $cand "tk8.6\tk.tcl"))) {
+            New-Item -ItemType Directory -Path $tcltkDir -Force | Out-Null
+            Copy-Item (Join-Path $cand "tcl8.6") (Join-Path $tcltkDir "tcl8.6") -Recurse -Force
+            Copy-Item (Join-Path $cand "tk8.6") (Join-Path $tcltkDir "tk8.6") -Recurse -Force
+            break
+        }
+    }
+}
+if (Test-Path (Join-Path $tcltkDir "tcl8.6\init.tcl")) {
+    foreach ($f in @((Join-Path $tcltkDir "tcl8.6\init.tcl"), (Join-Path $tcltkDir "tk8.6\tk.tcl"))) {
+        $txt = Get-Content -LiteralPath $f -Raw
+        $txt = $txt -replace 'package require -exact Tcl 8\.6\.\d+', 'package require Tcl 8.6'
+        $txt = $txt -replace 'package require -exact Tk\s+8\.6\.\d+', 'package require Tk 8.6'
+        Set-Content -LiteralPath $f -Value $txt -Encoding ascii -NoNewline
+    }
+    Write-Host "Tcl/Tk 脚本库已准备：$tcltkDir"
+} else {
+    Write-Warning "未找到 Tcl/Tk 脚本库（通常随 Git for Windows 提供），将跳过启动画面打包"
+}
 
 Write-Host "=== [4/6] PyInstaller 构建（onedir，非压缩单文件） ===" -ForegroundColor Green
 $distDir = Join-Path $root "dist\YouChuang"
@@ -66,16 +104,18 @@ $guide = @"
 柚创 YouChuang 桌面版（Windows x64）
 ========================================
 
-1. 双击 YouChuang.exe 启动；启动成功后会自动打开默认浏览器。
-2. 若没有自动打开，手动在浏览器访问控制台里显示的地址（默认 http://127.0.0.1:8765）。
+1. 双击 YouChuang.exe 启动，会先显示启动画面，几秒后自动打开默认浏览器。
+2. 若没有自动打开，手动在浏览器访问 http://127.0.0.1:8765（端口被占用时会自动顺延到 8766 等）。
 3. 首次运行 Windows 可能弹出蓝色 SmartScreen 提示：点击「更多信息」->「仍要运行」。
    若弹出防火墙提示，希望手机连同一 Wi-Fi 访问时请选择允许专用网络。
-4. 在网页「我的 -> 供应商 / API Key」里填入你的模型 Key 即可开始生成（无需改配置文件）。
-5. 数据位置（都在 YouChuang.exe 所在文件夹内，卸载/搬家直接整文件夹复制即可）：
+4. 启动后程序常驻系统托盘（右下角柚子图标）：
+   - 左键/双击图标：重新打开柚创页面
+   - 右键「退出柚创」：停止本地服务并完全退出
+5. 在网页「我的 -> 供应商 / API Key」里填入你的模型 Key 即可开始生成（无需改配置文件）。
+6. 数据位置（都在 YouChuang.exe 所在文件夹内，卸载/搬家直接整文件夹复制即可）：
    - .youchuang_config\  配置、Key、用户与预设
    - .working_dir\       生成的图片、视频与任务文件
-   - logs\               运行日志
-6. 关闭黑色控制台窗口即可停止服务（窗口不要删，可以最小化）。
+   - logs\               运行日志（启动失败时看这里）
 7. 请勿把整个文件夹放进需要管理员权限的 C:\Program Files 下，建议解压到桌面或 D 盘。
 "@
 Set-Content -LiteralPath (Join-Path $distDir "使用说明.txt") -Value $guide -Encoding UTF8

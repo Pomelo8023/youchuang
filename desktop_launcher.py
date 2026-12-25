@@ -61,18 +61,209 @@ def _setup_ffmpeg(app_dir: Path) -> None:
     print("[YouChuang] 未找到随包 ffmpeg，将尝试系统 PATH 或 imageio-ffmpeg")
 
 
-def _open_browser_when_ready(port: int) -> None:
+def _setup_stdio(app_dir: Path) -> None:
+    """窗口模式（无控制台）下把 stdout/stderr 重定向到日志文件，避免 print 因 None 报错。"""
+    try:
+        log_dir = app_dir / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        stream = open(log_dir / "stdio.log", "a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = stream
+        if sys.stderr is None:
+            sys.stderr = stream
+    except Exception:
+        pass
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+
+def _show_error(title: str, message: str) -> None:
+    """无控制台时用系统弹窗提示致命错误。"""
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, message, title, 0x10)
+    except Exception:
+        try:
+            print(f"[YouChuang] {title}: {message}")
+        except Exception:
+            pass
+
+
+class _Splash:
+    """基于 tkinter 的启动画面（640x360，读取 build/splash.png 并叠加流动进度条）。"""
+
+    W, H = 640, 360
+
+    def __init__(self, app_dir: Path):
+        self._done = threading.Event()
+        img = self._find_image(app_dir)
+        self._img_path = img
+        if not img:
+            return
+        self._setup_tcltk(app_dir)
+        try:
+            import tkinter  # noqa: F401
+        except Exception:
+            return
+        threading.Thread(target=self._run, daemon=True).start()
+
+    @staticmethod
+    def _setup_tcltk(app_dir: Path) -> None:
+        """指向随包的 Tcl/Tk 脚本库（PyInstaller 对精简 Python 环境可能不自动收集 tkinter）。"""
+        bundle = Path(getattr(sys, "_MEIPASS", str(app_dir)))
+        for root in (
+            bundle / "tcltk",
+            app_dir / "tcltk",
+            app_dir / "build" / "tcltk",
+            app_dir / "_internal" / "tcltk",
+        ):
+            tcl = root / "tcl8.6"
+            tk_lib = root / "tk8.6"
+            if (tcl / "init.tcl").is_file() and (tk_lib / "tk.tcl").is_file():
+                os.environ.setdefault("TCL_LIBRARY", str(tcl))
+                os.environ.setdefault("TK_LIBRARY", str(tk_lib))
+                return
+
+    @staticmethod
+    def _find_image(app_dir: Path) -> Path | None:
+        bundle = Path(getattr(sys, "_MEIPASS", str(app_dir)))
+        for cand in (
+            bundle / "splash.png",
+            app_dir / "splash.png",
+            app_dir / "build" / "splash.png",
+            app_dir / "_internal" / "splash.png",
+        ):
+            if cand.is_file():
+                return cand
+        return None
+
+    def _run(self) -> None:
+        try:
+            import tkinter as tk
+
+            root = tk.Tk()
+            root.overrideredirect(True)
+            try:
+                root.attributes("-topmost", True)
+            except Exception:
+                pass
+            sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+            x = max(0, (sw - self.W) // 2)
+            y = max(0, (sh - self.H) // 2 - 40)
+            root.geometry(f"{self.W}x{self.H}+{x}+{y}")
+            root.configure(bg="#0E1210")
+            canvas = tk.Canvas(root, width=self.W, height=self.H, highlightthickness=0, bd=0, bg="#0E1210")
+            canvas.pack()
+            self._photo = tk.PhotoImage(file=str(self._img_path))
+            canvas.create_image(0, 0, anchor="nw", image=self._photo)
+
+            # 进度条高光（与 splash.png 轨道坐标对应：x 50..590, y 305..309）
+            bar_w, x0, xmax, y0, y1 = 92, 50, 590, 305, 309
+            bar = canvas.create_rectangle(x0, y0, x0 + bar_w, y1, fill="#9BC19A", width=0)
+            state = {"x": x0, "dir": 1}
+
+            def tick() -> None:
+                if self._done.is_set():
+                    try:
+                        root.destroy()
+                    except Exception:
+                        pass
+                    return
+                state["x"] += state["dir"] * 9
+                if state["x"] + bar_w >= xmax:
+                    state["x"] = xmax - bar_w
+                    state["dir"] = -1
+                elif state["x"] <= x0:
+                    state["x"] = x0
+                    state["dir"] = 1
+                try:
+                    canvas.coords(bar, state["x"], y0, state["x"] + bar_w, y1)
+                except Exception:
+                    return
+                root.after(28, tick)
+
+            root.after(28, tick)
+            root.mainloop()
+        except Exception:
+            pass
+
+    def close(self) -> None:
+        self._done.set()
+
+
+def _start_tray(app_dir: Path, port: int, server=None):
+    """启动系统托盘图标：左键打开页面，右键退出。缺少 pystray 时静默跳过。"""
+    try:
+        import pystray
+        from PIL import Image
+    except Exception:
+        return None
+    bundle = Path(getattr(sys, "_MEIPASS", str(app_dir)))
+    icon_path = None
+    for cand in (
+        bundle / "static" / "icon.png",
+        app_dir / "static" / "icon.png",
+        app_dir / "_internal" / "static" / "icon.png",
+    ):
+        if cand.is_file():
+            icon_path = cand
+            break
+    if not icon_path:
+        return None
+    try:
+        image = Image.open(icon_path).convert("RGBA")
+    except Exception:
+        return None
+    url = f"http://127.0.0.1:{port}/"
+
+    def on_open(icon, item):
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+
+    def on_quit(icon, item):
+        try:
+            if server is not None:
+                server.should_exit = True
+        except Exception:
+            pass
+        try:
+            icon.stop()
+        except Exception:
+            pass
+
+    try:
+        menu = pystray.Menu(
+            pystray.MenuItem("打开柚创", on_open, default=True),
+            pystray.MenuItem("退出柚创", on_quit),
+        )
+        icon = pystray.Icon("YouChuang", image, "柚创 YouChuang · 点击打开", menu)
+        threading.Thread(target=icon.run, daemon=True).start()
+        return icon
+    except Exception:
+        return None
+
+
+def _open_browser_when_ready(port: int, open_browser: bool = True, splash: "_Splash | None" = None) -> None:
     url_health = f"http://127.0.0.1:{port}/api/health"
     url_home = f"http://127.0.0.1:{port}/"
     for _ in range(120):
         try:
             with urllib.request.urlopen(url_health, timeout=1.5) as resp:
                 if resp.status == 200:
-                    webbrowser.open(url_home)
+                    if splash is not None:
+                        splash.close()
+                    if open_browser:
+                        webbrowser.open(url_home)
                     return
         except Exception:
             pass
         time.sleep(0.5)
+    if splash is not None:
+        splash.close()
 
 
 
@@ -181,12 +372,44 @@ def _run_self_test(app_dir: Path) -> int:
     except Exception as exc:
         record("config_dir_writable", False, repr(exc))
 
+    # 桌面体验相关（启动画面 / 托盘）
+    bundle_root = Path(getattr(sys, "_MEIPASS", str(app_dir)))
+    record("splash_asset_bundled", (bundle_root / "splash.png").is_file(), str(bundle_root / "splash.png"))
+    try:
+        _Splash._setup_tcltk(app_dir)
+        record("tcltk_libs_bundled", bool(os.environ.get("TCL_LIBRARY")) and bool(os.environ.get("TK_LIBRARY")),
+               f"TCL_LIBRARY={os.environ.get('TCL_LIBRARY')} TK_LIBRARY={os.environ.get('TK_LIBRARY')}")
+        import tkinter as _tk
+        _root = _tk.Tk()
+        _root.withdraw()
+        _root.destroy()
+        record("tkinter_splash_capable", True, f"Tk {_tk.TkVersion}")
+    except Exception as exc:
+        record("tkinter_splash_capable", False, repr(exc))
+    try:
+        import pystray  # noqa: F401
+        import pystray._win32  # noqa: F401
+        record("pystray_tray_available", True, "pystray win32 backend ok")
+    except Exception as exc:
+        record("pystray_tray_available", False, repr(exc))
+
     critical_keys = [k for k in checks if k != "watermark_textclip_render"]
     all_ok = all(checks[k]["ok"] for k in critical_keys)
     payload = {"ok": all_ok, "app_dir": str(app_dir), "checks": checks}
     out_json = os.environ.get("YOCHUANG_SELF_TEST_JSON")
+    if not out_json:
+        try:
+            log_dir = app_dir / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            out_json = str(log_dir / "selftest.json")
+        except Exception:
+            out_json = ""
     if out_json:
-        Path(out_json).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            Path(out_json).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"[SELFTEST] report -> {out_json}")
+        except Exception as exc:
+            print(f"[SELFTEST] report write failed: {exc}")
     for k, v in checks.items():
         print(f"[SELFTEST] {'PASS' if v['ok'] else 'FAIL'} {k}: {v['detail']}")
     print(f"[SELFTEST] OVERALL={'PASS' if all_ok else 'FAIL'}")
@@ -194,44 +417,70 @@ def _run_self_test(app_dir: Path) -> int:
 
 def main() -> None:
     multiprocessing.freeze_support()
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)  # 高分屏下启动画面更清晰
+    except Exception:
+        pass
     app_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
     os.chdir(app_dir)
+    _setup_stdio(app_dir)
 
     _setup_ffmpeg(app_dir)
     if "--self-test" in sys.argv:
         sys.exit(_run_self_test(app_dir))
 
-    host = os.environ.get("HOST", "0.0.0.0")
+    splash = None
+    if os.environ.get("YOCHUANG_NO_SPLASH") != "1":
+        try:
+            splash = _Splash(app_dir)
+        except Exception:
+            splash = None
+
     try:
-        base_port = int(os.environ.get("PORT", "8765"))
-    except ValueError:
-        base_port = 8765
-    port = _find_free_port(host, base_port)
-    os.environ["PORT"] = str(port)
+        host = os.environ.get("HOST", "0.0.0.0")
+        try:
+            base_port = int(os.environ.get("PORT", "8765"))
+        except ValueError:
+            base_port = 8765
+        port = _find_free_port(host, base_port)
+        os.environ["PORT"] = str(port)
 
-    no_browser = ("--no-browser" in sys.argv) or os.environ.get("YOCHUANG_NO_BROWSER") == "1"
-    if not no_browser:
-        threading.Thread(target=_open_browser_when_ready, args=(port,), daemon=True).start()
+        open_browser = not (("--no-browser" in sys.argv) or os.environ.get("YOCHUANG_NO_BROWSER") == "1")
+        threading.Thread(target=_open_browser_when_ready, args=(port, open_browser, splash), daemon=True).start()
 
-    from server import app
-    import uvicorn
+        from server import app
+        import uvicorn
 
-    lan_ip = _lan_ip()
-    print("=" * 60)
-    print("  柚创 YouChuang 已启动（本地运行 · 无广告 · 数据保存在本机）")
-    print(f"  本机访问:   http://127.0.0.1:{port}")
-    print(f"  手机/局域网: http://{lan_ip}:{port}  (需与电脑同一 Wi-Fi，且防火墙放行)")
-    print(f"  配置目录:   {app_dir / '.youchuang_config'}")
-    print(f"  作品目录:   {app_dir / '.working_dir'}")
-    print("  关闭此窗口即可停止服务")
-    print("=" * 60)
+        lan_ip = _lan_ip()
+        print("=" * 60)
+        print("  柚创 YouChuang 已启动（本地运行 · 无广告 · 数据保存在本机）")
+        print(f"  本机访问:   http://127.0.0.1:{port}")
+        print(f"  手机/局域网: http://{lan_ip}:{port}  (需与电脑同一 Wi-Fi，且防火墙放行)")
+        print(f"  配置目录:   {app_dir / '.youchuang_config'}")
+        print(f"  作品目录:   {app_dir / '.working_dir'}")
+        print("  退出方式:   右下角托盘图标右键 → 退出柚创（或任务管理器结束 YouChuang.exe）")
+        print("=" * 60)
 
-    config = uvicorn.Config(app, host=host, port=port, log_level="info", access_log=False)
-    server = uvicorn.Server(config)
-    try:
+        config = uvicorn.Config(app, host=host, port=port, log_level="info", access_log=False)
+        server = uvicorn.Server(config)
+        _start_tray(app_dir, port, server)
         server.run()
-    except KeyboardInterrupt:
-        pass
+    except SystemExit:
+        raise
+    except Exception as exc:
+        if splash is not None:
+            splash.close()
+        import traceback
+        traceback.print_exc()
+        _show_error(
+            "柚创启动失败",
+            "柚创未能正常启动：\n"
+            f"{exc}\n\n"
+            f"日志位置：{app_dir / 'logs' / 'youchuang.log'}（启动器输出见同目录 stdio.log）\n"
+            "可尝试关闭占用端口的程序后重新双击 YouChuang.exe。",
+        )
+        sys.exit(1)
 
 
 if __name__ == "__main__":
