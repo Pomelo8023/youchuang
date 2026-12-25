@@ -3,7 +3,6 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/Pomelo8023/youchuang/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Pomelo8023/youchuang/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat-square&logo=fastapi&logoColor=white">
   <img alt="Vue" src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white">
@@ -195,7 +194,7 @@ youchuang/
 ├── deploy/nginx_youchuang.conf # Nginx 反代参考（含 WebSocket 与 SSE 配置）
 ├── scripts/                   # 清理旧任务、回归脚本等运维工具
 ├── tests/                     # pytest 测试集（当前 361 项）
-└── .github/workflows/ci.yml   # GitHub Actions：pytest + 前端类型检查与构建
+└── scripts/ci.example.yml   # CI 模板（复制到 .github/workflows/ci.yml 启用）：pytest + 前端类型检查与构建
 ```
 
 ---
@@ -231,7 +230,7 @@ npm run dev          # 开发模式（已配置 /api 与 /ws 代理到本地后�
 npm run build:check  # 类型检查 + 生产构建，输出到 ../static
 ```
 
-提交代码后 GitHub Actions（`.github/workflows/ci.yml`）会自动在 Windows 环境跑后端 `pytest` 和前端 `npm run build:check`。
+仓库内置了 `scripts/ci.example.yml` 模板（含后端 `pytest` 与前端 `npm run build:check` 双任务）。推送到 `.github/workflows/` 需要令牌具备 `workflow` 权限，因此首次开源发布暂存为示例；需要开启云端自动测试时，将其复制为 `.github/workflows/ci.yml` 提交推送即可。
 
 ---
 
