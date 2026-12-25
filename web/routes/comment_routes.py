@@ -9,12 +9,14 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request
 
+from core.config import APP_ROOT_DIR
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["comments"])
 
 # 留言存储目录
-COMMENTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".comments")
+COMMENTS_DIR = os.path.join(APP_ROOT_DIR, ".comments")
 os.makedirs(COMMENTS_DIR, exist_ok=True)
 
 # 频率限制：1 分钟 1 条

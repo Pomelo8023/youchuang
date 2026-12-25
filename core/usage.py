@@ -6,9 +6,11 @@ import threading
 import uuid
 from datetime import date
 
+from core.config import CONFIG_DIR
+
 logger = logging.getLogger(__name__)
 
-USAGE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".youchuang_config", "usage.json")
+USAGE_FILE = os.path.join(CONFIG_DIR, "usage.json")
 
 DAILY_LIMIT = 7
 _LOCK = threading.RLock()

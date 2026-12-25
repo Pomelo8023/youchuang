@@ -197,7 +197,8 @@ async def lifespan(app: FastAPI):
     # 文件日志轮转：logs/youchuang.log，单文件 10MB，保留 5 份，防止日志撑爆磁盘
     try:
         from logging.handlers import RotatingFileHandler
-        _log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+        from core.config import APP_ROOT_DIR
+        _log_dir = os.path.join(APP_ROOT_DIR, "logs")
         os.makedirs(_log_dir, exist_ok=True)
         _fh = RotatingFileHandler(
             os.path.join(_log_dir, "youchuang.log"),
@@ -339,7 +340,8 @@ app.add_exception_handler(Exception, global_exception_handler)
 app.add_exception_handler(HTTPException, http_exception_handler)
 
 
-static_dir = os.path.join(os.path.dirname(__file__), "static")
+from core.config import _PROJECT_ROOT
+static_dir = os.path.join(_PROJECT_ROOT, "static")
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 

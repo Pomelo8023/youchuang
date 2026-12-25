@@ -282,10 +282,8 @@ async def generate_assets(request: Request):
     result = {"character_images": {}, "scene_images": {}}
 
     # 角色/场景资产缓存目录：跨任务复用，保证角色一致性并省图片额度
-    ASSET_CACHE_DIR = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-        ".youchuang_config", "creative_assets",
-    )
+    from core.config import CONFIG_DIR
+    ASSET_CACHE_DIR = os.path.join(CONFIG_DIR, "creative_assets")
 
     async def gen_one(prompt: str, prefix: str) -> str:
         """生成单张图并返回本地路径（命中资产缓存直接复用）。"""

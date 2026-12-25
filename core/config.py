@@ -5,6 +5,7 @@ core/config.py — 柚创视频生成器 v2.0 配置模块
 import json
 import logging
 import os
+import sys
 import threading
 import uuid
 
@@ -14,7 +15,11 @@ from models.task import AudioConfig, SubtitleConfig, SubtitleStyle
 
 logger = logging.getLogger(__name__)
 
-_PROJECT_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SOURCE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# PyInstaller 打包后：只读内置资源（static/resource/web prompts）在 sys._MEIPASS（即 _internal）下；
+# 可写的配置/工作产物/日志必须放在 exe 同级目录，避免写进模块目录或临时目录。
+APP_ROOT_DIR = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else _SOURCE_ROOT
+_PROJECT_ROOT_DIR = APP_ROOT_DIR
 
 # 配置目录：优先沿用旧品牌 .agnes_config（服务器/旧版本遗留），否则使用 .youchuang_config
 _agnes_config_dir = os.path.join(_PROJECT_ROOT_DIR, ".agnes_config")
@@ -27,7 +32,9 @@ API_KEY_MISSING_MSG = (
     "不想配置？在线体验：/demo"
 )
 
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_PROJECT_ROOT = getattr(sys, "_MEIPASS", None) if getattr(sys, "frozen", False) else _SOURCE_ROOT
+if not _PROJECT_ROOT:
+    _PROJECT_ROOT = _SOURCE_ROOT
 
 
 def font_dir() -> str:
@@ -117,7 +124,7 @@ def load_settings() -> AppSettings:
 
 try:
     from dotenv import load_dotenv as _load_dotenv
-    _dotenv_path = os.path.join(_PROJECT_ROOT, ".env")
+    _dotenv_path = os.path.join(APP_ROOT_DIR, ".env")
     if os.path.exists(_dotenv_path):
         _load_dotenv(_dotenv_path)
     _HAS_DOTENV = True
@@ -429,7 +436,7 @@ DEFAULT_WORKSPACE_NAME = "默认空间"
 
 
 def _default_working_dir() -> str:
-    return os.path.join(_PROJECT_ROOT, ".working_dir")
+    return os.path.join(APP_ROOT_DIR, ".working_dir")
 
 
 def _default_workspace_entry() -> dict:

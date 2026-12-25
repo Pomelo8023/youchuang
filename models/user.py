@@ -12,9 +12,11 @@ import threading
 import time
 import uuid
 
+from core.config import CONFIG_DIR
+
 logger = logging.getLogger(__name__)
 
-USER_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".youchuang_config", "users.json")
+USER_FILE = os.path.join(CONFIG_DIR, "users.json")
 
 USERNAME_RE = re.compile(r"^[\w\-\u4e00-\u9fff]{2,32}$")
 MAX_PASSWORD_LEN = 128
