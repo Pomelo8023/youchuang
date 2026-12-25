@@ -105,7 +105,7 @@ async function toggleArtifactPreview(art: Artifact, el: HTMLElement) {
   }
   el.textContent = t('loading') + '...'
   try {
-    const resp = await fetch(fileUrl)
+    const resp = await api.apiFetch(fileUrl)
     let text = await resp.text()
     if (text.length > 2000) text = text.substring(0, 2000) + '\n...'
     previewCache[fileUrl] = text

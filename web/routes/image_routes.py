@@ -17,6 +17,7 @@ from core.task_manager import TaskManager
 from models.task import SimpleImageTask, StepStatus, TaskType
 
 from web import helpers
+from web.security import ensure_task_media_access
 from web.prompts.templates import (
     IMAGE_STYLE_TEMPLATES,
     CHINESE_POSITIVE,
@@ -206,13 +207,14 @@ async def generate_image(
 
 
 @router.get("/api/image/{task_id}")
-async def serve_image(task_id: str):
+async def serve_image(task_id: str, request: Request):
     """返回已生成的图片文件。"""
     dir_name = helpers.find_dir_name(task_id)
     tm = TaskManager(task_id, dir_name=dir_name)
     state = tm.load()
     if not state or not state.final_video_file:
         raise HTTPException(status_code=404, detail="Image not found")
+    ensure_task_media_access(state, request)
     img_path = os.path.realpath(state.final_video_file)
     if not os.path.isfile(img_path) or not img_path.startswith(os.path.realpath(tm.task_dir) + os.sep):
         raise HTTPException(status_code=404, detail="Image file not found")

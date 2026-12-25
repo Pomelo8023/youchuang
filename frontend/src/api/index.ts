@@ -15,6 +15,21 @@ export function resolveApiUrl(path: string): string {
   return (isAPK ? APK_ORIGIN : '') + path
 }
 
+// 媒体标签（<img>/<video>/<a download>）无法携带 Authorization 请求头；
+// 后端在任务列表/详情/画廊 JSON 中下发短时只读凭据 media_token，这里统一拼成 ?mt= 查询参数。
+export function withMediaToken(path: string, mediaToken?: string): string {
+  const url = resolveApiUrl(path)
+  if (!url || !mediaToken) return url
+  return url + (url.includes('?') ? '&' : '?') + 'mt=' + encodeURIComponent(mediaToken)
+}
+
+// 任务的成片/图片媒体地址（自动附带短时签名）
+export function taskMediaUrl(taskId: string, taskType?: string, mediaToken?: string): string {
+  if (!taskId) return ''
+  const path = taskType === 'image' ? `/api/image/${encodeURIComponent(taskId)}` : `/api/video/${encodeURIComponent(taskId)}`
+  return withMediaToken(path, mediaToken)
+}
+
 function getErrorMessage(e: any): string {
   const msg = String(e?.message || e?.detail || e || '')
   const low = msg.toLowerCase()

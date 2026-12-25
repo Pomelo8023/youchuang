@@ -36,7 +36,7 @@ async def metrics(request: Request):
 
     sem = app_state.get_semaphore()
     try:
-        usage_pct = sem.utilization()
+        usage_pct = sem.utilization
     except Exception:
         usage_pct = 0.0
 

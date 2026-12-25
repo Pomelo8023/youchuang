@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import uuid
 from datetime import datetime
 from typing import List, Optional
@@ -198,7 +199,8 @@ async def _call_chat_with_retry(system_prompt: str, user_prompt: str, max_tokens
     last_err: Exception | None = None
     for attempt in range(_MAX_RETRIES):
         try:
-            return chat_api.chat(
+            return await asyncio.to_thread(
+                chat_api.chat,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 max_tokens=max_tokens,
@@ -291,7 +293,14 @@ async def generate_assets(request: Request):
         cache_key = hashlib.md5(prompt.encode("utf-8")).hexdigest()[:16]
         cache_file = os.path.join(ASSET_CACHE_DIR, f"{prefix}_{cache_key}.png")
         if os.path.exists(cache_file) and os.path.getsize(cache_file) > 0:
-            return cache_file
+            # 缓存命中：缓存位于配置目录，需复制到上传目录，保证返回的 /api/uploads/... 可访问
+            try:
+                cached_out = os.path.join(upload_dir, f"oneclick_{prefix}_{uuid.uuid4().hex[:8]}.png")
+                await asyncio.to_thread(shutil.copy2, cache_file, cached_out)
+                return cached_out
+            except Exception as cache_err:
+                logger.warning(f"[OneClick] asset cache restore failed: {cache_err}")
+                # 复制失败则回退到重新生成
 
         fname = f"oneclick_{prefix}_{uuid.uuid4().hex[:8]}.png"
         out_path = os.path.join(upload_dir, fname)
@@ -313,9 +322,9 @@ async def generate_assets(request: Request):
             if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
                 try:
                     os.makedirs(ASSET_CACHE_DIR, exist_ok=True)
-                    shutil.copy2(out_path, cache_file)
-                except Exception:
-                    pass
+                    await asyncio.to_thread(shutil.copy2, out_path, cache_file)
+                except Exception as cache_err:
+                    logger.warning(f"[OneClick] asset cache write failed: {cache_err}")
                 return out_path
         except Exception as e:
             logger.warning(f"[OneClick] generate {prefix} failed: {e}")

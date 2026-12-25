@@ -25,7 +25,7 @@ from core.task_manager import TaskManager
 from models.task import StepStatus, TaskType
 
 from web import app_state, helpers
-from web.security import ensure_task_access
+from web.security import ensure_task_access, ensure_task_media_access
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ async def video_models_status(request: Request):
 
 
 @router.get("/api/video/{task_id}")
-async def serve_video(task_id: str):
+async def serve_video(task_id: str, request: Request):
     dir_name = helpers.find_dir_name(task_id)
     try:
         task_dir = safe_join(get_working_dir(), dir_name)
@@ -65,8 +65,12 @@ async def serve_video(task_id: str):
     real_root = os.path.realpath(task_dir)
     video_path = os.path.join(task_dir, "final_video.mp4")
     state = TaskManager(task_id, dir_name=dir_name).load()
+    if not state:
+        # 无任务状态时无法核验归属，拒绝直接读取目录内成片
+        raise HTTPException(status_code=404, detail="Video not found")
+    ensure_task_media_access(state, request)
     # 若成片文件名不是默认 final_video.mp4，且位于任务目录内，则使用状态记录的真实路径
-    recorded = getattr(state, "final_video_file", "") if state else ""
+    recorded = getattr(state, "final_video_file", "") or ""
     if recorded:
         real_rec = os.path.realpath(recorded)
         if real_rec.startswith(real_root + os.sep) and os.path.isfile(real_rec):
@@ -117,7 +121,7 @@ async def list_task_artifacts(task_id: str, request: Request):
 
 
 @router.get("/api/tasks/{task_id}/artifacts/{artifact_id}/file")
-async def serve_artifact_file(task_id: str, artifact_id: str):
+async def serve_artifact_file(task_id: str, artifact_id: str, request: Request):
     """安全地服务中间产物文件。"""
     dir_name = helpers.find_dir_name(task_id)
     tm = TaskManager(task_id, dir_name=dir_name)
@@ -173,13 +177,14 @@ async def get_task_manifest(task_id: str, request: Request):
 
 
 @router.get("/api/tasks/{task_id}/manifest.md")
-async def get_task_manifest_md(task_id: str):
+async def get_task_manifest_md(task_id: str, request: Request):
     """返回任务目录说明文件 MANIFEST.md（供用户与外部 Agent 阅读）。"""
     dir_name = helpers.find_dir_name(task_id)
     tm = TaskManager(task_id, dir_name=dir_name)
     state = tm.load()
     if not state:
         raise HTTPException(status_code=404, detail="Task not found")
+    ensure_task_access(state, request)
 
     from core.artifacts import write_manifest_md
 

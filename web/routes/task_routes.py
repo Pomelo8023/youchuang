@@ -22,7 +22,7 @@ from models.task import (
 )
 
 from web import app_state, deps, helpers
-from web.security import ensure_task_access
+from web.security import create_media_token, ensure_task_access, ensure_task_media_access
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,10 @@ async def list_tasks(request: Request):
     user_id = get_request_username(request)
     # 单次 JSON 扫描生成列表摘要，避免原先先 list_tasks 再逐个完整 load() 的 N+1 解析
     tasks = TaskManager("_").list_task_overviews(user_id=user_id)
+    # 下发短时媒体凭据，供 <img>/<video>/<a download> 访问归属本人任务的文件
+    for item in tasks:
+        if item.get("task_id"):
+            item["media_token"] = create_media_token(item["task_id"])
     return {"tasks": tasks}
 
 
@@ -48,6 +52,7 @@ async def get_task(task_id: str, request: Request):
     ensure_task_access(state, request)
     data = state.model_dump()
     data["dir_name"] = dir_name
+    data["media_token"] = create_media_token(task_id)
     # 后台是否有活跃 pipeline（v6.1）：前端据此区分「运行中/排队中」与
     # 「服务重启后遗留的 pending/queued（需点击续传）」，避免误导用户。
     data["active"] = task_id in app_state.active_pipelines or task_id in getattr(app_state, "_queued_tasks", {})
@@ -291,7 +296,7 @@ async def regenerate_scene(task_id: str, scene_idx: int, request: Request):
 
 
 @router.get("/api/tasks/{task_id}/scene/{scene_idx}/thumb")
-async def get_scene_thumbnail(task_id: str, scene_idx: int):
+async def get_scene_thumbnail(task_id: str, scene_idx: int, request: Request):
     """获取分镜缩略图。"""
     from fastapi.responses import FileResponse
     import os
@@ -301,6 +306,10 @@ async def get_scene_thumbnail(task_id: str, scene_idx: int):
     tm = TaskManager(task_id, dir_name=dir_name)
     if not tm.task_dir:
         raise HTTPException(status_code=404, detail="Thumbnail not found")
+    state = tm.load()
+    if not state:
+        raise HTTPException(status_code=404, detail="Thumbnail not found")
+    ensure_task_media_access(state, request)
     thumb_path = os.path.join(tm.task_dir, f"scene_{scene_idx}", "thumb.jpg")
     if os.path.isfile(thumb_path):
         return FileResponse(thumb_path, media_type="image/jpeg")

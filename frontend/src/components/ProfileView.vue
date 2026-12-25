@@ -216,15 +216,15 @@
             <div v-else class="yc-video-manager-grid">
               <div v-for="task in filteredVideos" :key="task.task_id" class="yc-video-manager-card">
                 <div class="yc-video-manager-preview" @click="previewMedia(task)">
-                  <video v-if="task.task_type !== 'image'" :src="resolveApiUrl(`/api/video/${task.task_id}`)" class="yc-video-manager-thumb" preload="metadata" muted></video>
-                  <img v-else :src="resolveApiUrl(`/api/image/${task.task_id}`)" class="yc-video-manager-thumb" alt="生成图片" loading="lazy"  @error="hideBrokenImage" />
+                  <video v-if="task.task_type !== 'image'" :src="mediaUrl(task)" class="yc-video-manager-thumb" preload="metadata" muted></video>
+                  <img v-else :src="mediaUrl(task)" class="yc-video-manager-thumb" alt="生成图片" loading="lazy"  @error="hideBrokenImage" />
                 </div>
                 <div class="yc-video-manager-info">
                   <span class="yc-video-manager-name">{{ getFriendlyTaskName(task) }}</span>
                   <span class="yc-video-manager-meta">{{ getTaskTypeLabel(task.task_type, task.mode) }}</span>
                 </div>
                 <div class="yc-video-manager-actions">
-                  <a :href="task.task_type !== 'image' ? resolveApiUrl(`/api/video/${task.task_id}`) : resolveApiUrl(`/api/image/${task.task_id}`)" download class="yc-video-manager-btn yc-video-manager-btn--solid">下载</a>
+                  <a :href="mediaUrl(task)" download class="yc-video-manager-btn yc-video-manager-btn--solid">下载</a>
                   <button type="button" class="yc-video-manager-btn yc-video-manager-btn--green" @click="copyMediaUrl(task)">复制</button>
                   <button type="button" class="yc-video-manager-btn yc-video-manager-btn--orange" @click="deleteTaskDirect(task)">删除</button>
                 </div>
@@ -724,7 +724,7 @@ import { useToast } from '@/composables/useToast'
 import { useI18n, LANGS } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
 import * as api from '@/api'
-import { resolveApiUrl } from '@/api'
+import { taskMediaUrl } from '@/api'
 import { getFriendlyTaskName, getTaskTypeLabel, getStatusLabel } from '@/utils/taskNames'
 
 const { tasks, loadTaskList, deleteTaskById } = useTasks()
@@ -1146,13 +1146,18 @@ function openTaskDetail(taskId: string) {
   window.dispatchEvent(new Event('hashchange'))
 }
 
+// 任务列表接口已下发短时媒体凭据 media_token（归属本人的任务必需）
+function mediaUrl(task: any): string {
+  return taskMediaUrl(task?.task_id || '', task?.task_type, task?.media_token)
+}
+
 function previewMedia(task: any) {
-  const url = task.task_type !== 'image' ? resolveApiUrl(`/api/video/${task.task_id}`) : resolveApiUrl(`/api/image/${task.task_id}`)
+  const url = mediaUrl(task)
   window.open(url, '_blank')
 }
 
 function copyMediaUrl(task: any) {
-  const url = task.task_type !== 'image' ? resolveApiUrl(`/api/video/${task.task_id}`) : resolveApiUrl(`/api/image/${task.task_id}`)
+  const url = mediaUrl(task)
   navigator.clipboard.writeText(url).then(() => showToast('链接已复制', 1500)).catch(() => showToast('复制失败', 1500))
 }
 

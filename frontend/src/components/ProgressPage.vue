@@ -315,7 +315,9 @@ watch(latestTaskState, (s) => {
   }
 })
 const imageResultUrl = computed(() => {
-  return task.value && task.value.task_id ? api.resolveApiUrl('/api/image/' + task.value.task_id) : ''
+  return task.value && task.value.task_id
+    ? api.taskMediaUrl(task.value.task_id, 'image', task.value.media_token)
+    : ''
 })
 const taskNotFound = ref(false)
 const feedbackValue = ref<boolean | null>(null)
@@ -366,7 +368,7 @@ const sceneList = computed(() => {
   const thumbs = (t as any).scene_thumbnails || []
   return prompts.map((p: string, i: number) => ({
     prompt: p,
-    thumb: thumbs[i] ? api.resolveApiUrl(`/api/tasks/${t.task_id}/scene/${i}/thumb`) : null,
+    thumb: thumbs[i] ? api.withMediaToken(`/api/tasks/${t.task_id}/scene/${i}/thumb`, (t as any).media_token) : null,
   }))
 })
 

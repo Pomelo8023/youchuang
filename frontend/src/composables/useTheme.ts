@@ -47,29 +47,10 @@ function themeApply(mode: ThemeMode) {
   }
   const resolved = themeResolved(mode)
   document.documentElement.setAttribute('data-theme', resolved)
-
-  // 更新主题色变量
-  if (resolved === 'light') {
-    document.documentElement.style.setProperty('--yc-bg', '#F5F5F7')
-    document.documentElement.style.setProperty('--yc-card', '#FFFFFF')
-    document.documentElement.style.setProperty('--yc-surface', '#F0F0F2')
-    document.documentElement.style.setProperty('--yc-input-bg', '#E8E8EA')
-    document.documentElement.style.setProperty('--yc-text-primary', '#1A1A1A')
-    document.documentElement.style.setProperty('--yc-text-secondary', '#666666')
-    document.documentElement.style.setProperty('--yc-text-tertiary', '#999999')
-    document.documentElement.style.setProperty('--yc-border', 'rgba(0, 0, 0, 0.08)')
-    document.documentElement.style.setProperty('--yc-glass', 'rgba(245, 245, 247, 0.7)')
-  } else {
-    document.documentElement.style.setProperty('--yc-bg', '#121212')
-    document.documentElement.style.setProperty('--yc-card', '#1C1C1E')
-    document.documentElement.style.setProperty('--yc-surface', '#242424')
-    document.documentElement.style.setProperty('--yc-input-bg', '#2A2A2A')
-    document.documentElement.style.setProperty('--yc-text-primary', '#E0E0E0')
-    document.documentElement.style.setProperty('--yc-text-secondary', '#9CA3AF')
-    document.documentElement.style.setProperty('--yc-text-tertiary', '#6B7280')
-    document.documentElement.style.setProperty('--yc-border', 'rgba(255, 255, 255, 0.08)')
-    document.documentElement.style.setProperty('--yc-glass', 'rgba(26, 26, 26, 0.5)')
-  }
+  // 颜色变量统一由 style.css 的 :root / [data-theme="light"] 维护，
+  // 这里只同步浏览器地址栏主题色，不再用内联变量覆盖新版墨绿/暖纸配色。
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', resolved === 'light' ? '#F7F6F0' : '#0E1210')
 }
 
 const themeIcon = computed(() => THEME_ICON_PATHS[storedMode.value])

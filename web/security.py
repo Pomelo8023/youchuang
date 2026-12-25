@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import secrets
 import threading
 import time
@@ -15,6 +17,72 @@ from fastapi import HTTPException, Request
 # 通用固定窗口限流器：(scope, identifier) -> (window_start, count)
 _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: Dict[Tuple[str, str], list] = {}
+
+# 媒体短时签名：<img>/<video>/<a download> 标签无法携带 Authorization 头，
+# 由需要登录态的 JSON 接口（任务列表/详情/画廊）下发 ?mt=exp.sig 短时凭据。
+# 密钥仅存在于当前进程内存中，重启后旧链接自动失效。
+_MEDIA_SIGN_SECRET = secrets.token_bytes(32)
+MEDIA_TOKEN_TTL_SECONDS = 12 * 3600
+
+
+def create_media_token(task_id: str, ttl: int = MEDIA_TOKEN_TTL_SECONDS) -> str:
+    """为指定任务生成短时只读媒体凭据（格式 ``<exp>.<sig>``）。"""
+    exp = int(time.time()) + max(60, int(ttl))
+    sig = hmac.new(
+        _MEDIA_SIGN_SECRET,
+        f"{task_id}:{exp}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+    return f"{exp}.{sig}"
+
+
+def verify_media_token(task_id: str, token: str) -> bool:
+    """校验媒体短时凭据的签名与有效期（常量时间比较）。"""
+    if not token or "." not in token:
+        return False
+    try:
+        exp_s, sig = token.split(".", 1)
+        exp = int(exp_s)
+    except (TypeError, ValueError):
+        return False
+    if exp < int(time.time()):
+        return False
+    expected = hmac.new(
+        _MEDIA_SIGN_SECRET,
+        f"{task_id}:{exp}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+    return secrets.compare_digest(sig, expected)
+
+
+def with_media_token(url: str, task_id: str) -> str:
+    """给媒体 URL 追加短时签名参数 ``mt``（已含查询串时使用 ``&``）。"""
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}mt={create_media_token(task_id)}"
+
+
+def ensure_task_media_access(state, request: Request) -> None:
+    """媒体文件访问校验。
+
+    游客任务（user_id 为空）沿用不可猜测 task_id 直接访问；
+    已绑定用户的任务要求：登录态 Bearer 头、管理员令牌，或任务列表/详情接口
+    下发的短时 ``mt`` 查询参数（供 <img>/<video>/<a download> 等无法自定义请求头的场景）。
+    """
+    owner = getattr(state, "user_id", "") or ""
+    if not owner:
+        return
+    if is_admin_request(request):
+        return
+    username = get_request_username(request)
+    if username and username == owner:
+        return
+    mt = (request.query_params.get("mt") or "").strip()
+    task_id = getattr(state, "task_id", "") or ""
+    if mt and task_id and verify_media_token(task_id, mt):
+        return
+    if username:
+        raise HTTPException(status_code=403, detail="无权访问其他用户的媒体文件")
+    raise HTTPException(status_code=401, detail="请先登录后再访问该媒体文件")
 
 
 def client_ip(request: Request) -> str:

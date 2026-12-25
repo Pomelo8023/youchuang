@@ -23,6 +23,8 @@ export interface TaskState {
   creative_name?: string
   // v6.1：后台是否有活跃 pipeline（服务重启后遗留的 pending/queued 任务为 false）
   active?: boolean
+  // 短时只读媒体凭据（<img>/<video>/<a download> 访问归属本人任务时拼到 ?mt=）
+  media_token?: string
   [key: string]: any
 }
 
@@ -43,6 +45,7 @@ export interface TaskListItem {
   current_mode?: 'auto' | 'manual'
   current_checkpoint?: string
   awaiting_user?: boolean
+  media_token?: string
 }
 
 export interface StepDef {

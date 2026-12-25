@@ -1,6 +1,7 @@
 """日常对话路由 — 基于 柚创 Chat API。"""
 from __future__ import annotations
 
+import asyncio
 import os
 import logging
 import random
@@ -122,9 +123,13 @@ async def chat_auto_create(request: Request):
 
     try:
         if intent_info["intent"] == "image":
-            reply = chat_api.chat(system_prompt=IMAGE_PROMPT_SYSTEM, user_prompt=message, max_tokens=512)
+            reply = await asyncio.to_thread(
+                chat_api.chat, system_prompt=IMAGE_PROMPT_SYSTEM, user_prompt=message, max_tokens=512
+            )
         else:
-            reply = chat_api.chat(system_prompt=VIDEO_PROMPT_SYSTEM, user_prompt=message, max_tokens=512)
+            reply = await asyncio.to_thread(
+                chat_api.chat, system_prompt=VIDEO_PROMPT_SYSTEM, user_prompt=message, max_tokens=512
+            )
         optimized_prompt = reply.strip()
     except Exception as e:
         logger.error(f"[AutoCreate] Prompt optimization failed: {e}")
@@ -186,7 +191,9 @@ async def enhance_prompt(request: Request):
     )
 
     try:
-        reply = chat_api.chat(system_prompt=system_prompt, user_prompt=message, max_tokens=512)
+        reply = await asyncio.to_thread(
+            chat_api.chat, system_prompt=system_prompt, user_prompt=message, max_tokens=512
+        )
         return {"ok": True, "enhanced_prompt": reply.strip(), "from_cache": False}
     except Exception as e:
         logger.error(f"[Enhance] Failed: {e}")
@@ -276,13 +283,17 @@ async def chat(request: Request):
     messages.append({"role": "user", "content": message})
 
     try:
-        reply = chat_api._request_with_retry({
-            "model": chat_model,
-            "messages": messages,
-            "temperature": 0.7,
-            "max_tokens": 800,
-            "chat_template_kwargs": {"enable_thinking": False},
-        }, timeout=120)
+        reply = await asyncio.to_thread(
+            chat_api._request_with_retry,
+            {
+                "model": chat_model,
+                "messages": messages,
+                "temperature": 0.7,
+                "max_tokens": 800,
+                "chat_template_kwargs": {"enable_thinking": False},
+            },
+            timeout=120,
+        )
         content = reply["choices"][0]["message"]["content"]
         return {"ok": True, "reply": content.strip()}
     except Exception as e:
@@ -319,7 +330,9 @@ async def optimize_video_prompt(request: Request):
     chat_api = 柚创ChatAPI(api_key=api_key, model=chat_model)
 
     try:
-        reply = chat_api.chat(system_prompt=VIDEO_PROMPT_SYSTEM, user_prompt=message, max_tokens=512)
+        reply = await asyncio.to_thread(
+            chat_api.chat, system_prompt=VIDEO_PROMPT_SYSTEM, user_prompt=message, max_tokens=512
+        )
         return {"ok": True, "optimized_prompt": reply.strip()}
     except Exception as e:
         logger.error(f"[Prompt] Failed: {e}")
@@ -355,7 +368,9 @@ async def optimize_image_prompt(request: Request):
     chat_api = 柚创ChatAPI(api_key=api_key, model=chat_model)
 
     try:
-        reply = chat_api.chat(system_prompt=IMAGE_PROMPT_SYSTEM, user_prompt=message, max_tokens=512)
+        reply = await asyncio.to_thread(
+            chat_api.chat, system_prompt=IMAGE_PROMPT_SYSTEM, user_prompt=message, max_tokens=512
+        )
         return {"ok": True, "optimized_prompt": reply.strip()}
     except Exception as e:
         logger.error(f"[Prompt] Failed: {e}")

@@ -141,10 +141,12 @@ async def run_pipeline(pipeline: BasePipeline, state: BaseTaskState):
         logger.error(f"[Pipeline] Task {pipeline.task_id} failed: {e}", exc_info=True)
     finally:
         _refresh_task_manifests(state, pipeline)  # 最终产物清单
-        # WebSocket 广播：任务状态已变化
+        # WebSocket 广播：只通知「任务列表有变化」，不携带 task_id。
+        # 所有登录/匿名连接都能收到该信号，客户端刷新自己的 /api/tasks 即可；
+        # 不泄露任务标识，避免其他用户据此访问未授权的媒体文件。
         try:
             from web.routes.ws_routes import broadcast_task_update
-            await broadcast_task_update({'type': 'task_updated', 'task_id': pipeline.task_id})
+            await broadcast_task_update({'type': 'task_updated'})
         except Exception:
             pass
         # 身份比对：仅当字典里仍是当前 pipeline 时才删除。

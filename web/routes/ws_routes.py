@@ -20,7 +20,10 @@ _SEND_TIMEOUT_SECONDS = 5.0
 
 
 async def broadcast_task_update(payload: dict):
-    """向所有 WebSocket 客户端并发广播任务更新。
+    """向所有 WebSocket 客户端并发广播「任务有变化」信号。
+
+    注意：payload 不得携带 task_id 等任务标识（见 web/deps.py）；各客户端收到信号后
+    通过带登录态的 GET /api/tasks 拉取自己的任务列表，避免跨用户泄露任务 ID。
 
     - 先对连接集合做快照再发送，避免广播过程中有连接断开/加入导致遍历异常
     - 并发发送 + 单连接超时：一个卡住的客户端不会拖慢其他客户端

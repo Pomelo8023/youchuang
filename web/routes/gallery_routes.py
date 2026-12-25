@@ -14,7 +14,14 @@ from fastapi.responses import FileResponse
 from core.gallery_cache import ensure_thumb
 from core.task_manager import TaskManager
 from web import helpers
-from web.security import client_ip, ensure_task_access, get_request_username, require_rate_limit
+from web.security import (
+    client_ip,
+    ensure_task_access,
+    ensure_task_media_access,
+    get_request_username,
+    require_rate_limit,
+    with_media_token,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +72,9 @@ async def gallery(request: Request, filter: str = "all", status: str = "all", li
             "kind": "image" if is_image else "video",
             "description": description,
             "title": t.get("creative_name") or task_id,
-            "media_url": media_url,
-            "thumb_url": None if is_image else f"/api/gallery/thumbnail/{task_id}",
+            # 列表已按登录用户过滤；媒体标签无法带 Authorization，统一下发短时签名
+            "media_url": with_media_token(media_url, task_id),
+            "thumb_url": None if is_image else with_media_token(f"/api/gallery/thumbnail/{task_id}", task_id),
         })
         if len(items) >= max(1, min(int(limit or 100), 300)):
             break
@@ -82,8 +90,8 @@ def gallery_thumbnail(task_id: str, request: Request):
     state = tm.load()
     if not state:
         raise HTTPException(status_code=404, detail="任务不存在")
-    # 缩略图由 <img> 标签直接加载，浏览器不会附带 Authorization 头；
-    # 列表 /api/gallery 已按用户过滤归属，这里与 /api/video/{id} 一致按不可猜测 task_id 读取。
+    # 归属本人的任务需带列表接口下发的短时签名 mt（<img> 标签无法附带 Authorization 头）
+    ensure_task_media_access(state, request)
     final_file = getattr(state, "final_video_file", None)
     if not final_file or not os.path.isfile(final_file):
         raise HTTPException(status_code=404, detail="视频成片不存在")

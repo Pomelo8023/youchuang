@@ -2,7 +2,7 @@ import { ref, computed } from 'vue'
 import { appState } from '@/store'
 import { getStepsForType, isStepDoneInState } from '@/steps'
 import * as api from '@/api'
-import { resolveApiUrl } from '@/api'
+import { withMediaToken } from '@/api'
 import { t, escapeHtml } from '@/i18n'
 import { useGa } from './useGa'
 import { useArtifacts } from './useArtifacts'
@@ -123,7 +123,7 @@ async function mountProgressPage(taskId: string, dirName?: string | null) {
     }
     startPolling(taskId)
   } else if (st === 'completed') {
-    if (state.final_video_file && state.task_type !== 'image') showResult(state.final_video_file, taskId)
+    if (state.final_video_file && state.task_type !== 'image') showResult(state.final_video_file, taskId, state.media_token)
     clearRunning()
   } else if (st === 'failed') {
     taskFailed.value = true
@@ -218,7 +218,7 @@ async function pollTaskProgress(taskId: string) {
         ...(state.mode ? { mode: state.mode } : {}),
       })
       if ((state.task_type || appState.currentTaskType) !== 'image') {
-        showResult(state.final_video_file, taskId)
+        showResult(state.final_video_file, taskId, state.media_token)
       } else {
         resultVideoVisible.value = false
       }
@@ -268,10 +268,10 @@ function stopPolling() {
   }
 }
 
-function showResult(videoPath?: string, taskId?: string | null) {
+function showResult(videoPath?: string, taskId?: string | null, mediaToken?: string) {
   if (videoPath && taskId) {
     resultVideoVisible.value = true
-    resultVideoSrc.value = resolveApiUrl('/api/video/' + taskId)
+    resultVideoSrc.value = withMediaToken('/api/video/' + taskId, mediaToken)
   }
 }
 
