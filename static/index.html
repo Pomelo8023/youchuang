@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#FAF9F6" />
+  <title>柚创 · Pomelo</title>
+  <script>
+    // 防止主题闪烁：页面加载前设置主题
+    (function() {
+      try {
+        var theme = localStorage.getItem('theme') || 'system';
+        var resolved = theme;
+        if (theme === 'system') {
+          resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', resolved);
+      } catch(e) {}
+    })();
+  </script>
+  <style>
+    html, body {
+      background: #FAF9F6;
+      margin: 0;
+      padding: 0;
+      font-family: "寒蝉全圆体", "ChillRoundF", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    /* 暗色主题时切换背景 */
+    html[data-theme="dark"] body {
+      background: #121212;
+    }
+  </style>
+  <script type="module" crossorigin src="/static/assets/index-Crav2nKC.js"></script>
+  <link rel="modulepreload" crossorigin href="/static/assets/vue-vendor-D76WtoOP.js">
+  <link rel="stylesheet" crossorigin href="/static/assets/index-CIWgNe7H.css">
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

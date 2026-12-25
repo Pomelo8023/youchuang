@@ -1,0 +1,37 @@
+# 私密配置与密钥（绝不提交）
+.youchuang_config/
+.agnes_config/
+.env
+.env.*
+!.env.example
+
+# 本地任务与用户产物
+.working_dir/
+.comments/
+logs/
+*.log
+*.zip
+*.bak
+*.bak_*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Node / 前端构建中间目录（注意：static/assets 与 static/index.html 需要提交，供零 Node 直接运行）
+node_modules/
+frontend/dist/
+.vite/
+
+# Android / IDE
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/**/build/
+.idea/
+.vscode/
+.DS_Store

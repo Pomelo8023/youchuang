@@ -1,0 +1,32 @@
+{
+  "name": "youchuang-video",
+  "version": "1.1.0",
+  "description": "柚创 YouChuang — 本地优先的 AI 视频与多模态创作工作台（FastAPI + Vue 3），支持多模型供应商、短剧/多镜头/数字人/诗歌流水线与局域网手机访问",
+  "author": "Pomelo",
+  "homepage": "https://github.com/Pomelo8023/youchuang",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pomelo8023/youchuang.git"
+  },
+  "bin": {
+    "youchuang-video": "bin/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bin/cli.js"
+  },
+  "keywords": [
+    "video",
+    "short-video",
+    "ai",
+    "text-to-video",
+    "image-generation",
+    "tts",
+    "subtitle",
+    "generator",
+    "free"
+  ],
+  "license": "MIT"
+}

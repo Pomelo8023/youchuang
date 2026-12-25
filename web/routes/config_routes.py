@@ -1,0 +1,523 @@
+"""配置类路由：API Key、模型、水印、域名。"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import os
+import re
+import time
+from typing import List, Optional
+
+from fastapi import APIRouter, Form, HTTPException, Request
+from web.security import require_local_or_admin
+
+from core.api.youchuang_models import fetch_available_models
+from core.api.key_manager import reset_key_ring
+from core.api.rate_limiter import reset_rate_limiter
+from core.config import (
+    YOUCHUANG_DOMAIN_MAP,
+    REGRESSION_WORKING_DIR_ENV,
+    WATERMARK_PROMO_TEXT_EN,
+    WATERMARK_PROMO_TEXT_ZH,
+    delete_api_key,
+    get_active_workspace,
+    get_base_urls,
+    get_youchuang_domain,
+    get_api_key,
+    get_api_key_source,
+    get_api_keys,
+    get_api_keys_source,
+    get_api_keys_with_sources,
+    get_selected_models,
+    get_watermark_config,
+    get_workspaces,
+    load_config,
+    remove_api_key_single,
+    set_youchuang_domain,
+    set_api_key,
+    set_api_keys,
+    set_base_urls,
+    set_selected_models,
+    set_watermark_config,
+)
+
+router = APIRouter(tags=["config"])
+
+
+
+@router.get("/api/config")
+async def get_config():
+    key = get_api_key()
+    source = get_api_key_source()
+    active_ws = get_active_workspace()
+    wm = get_watermark_config()
+    data = {
+        "api_key": key[:8] + "..." if key else "",
+        "source": source,
+        "can_clear": source == "config",
+        "workspaces": get_workspaces(),
+        "active_workspace": active_ws,
+        "working_dir_source": "regression" if os.environ.get(REGRESSION_WORKING_DIR_ENV) else "config",
+        "watermark": wm,
+        "watermark_promo_zh": WATERMARK_PROMO_TEXT_ZH,
+        "watermark_promo_en": WATERMARK_PROMO_TEXT_EN,
+        "models": get_selected_models(),
+        "base_urls": get_base_urls(),
+        "youchuang_domain": get_youchuang_domain(),
+        "youchuang_domains": list(YOUCHUANG_DOMAIN_MAP.keys()),
+    }
+    return data
+
+
+@router.post("/api/config")
+async def save_config(request: Request, api_key: str = Form(...)):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    set_api_key(api_key)
+    return {"ok": True}
+
+
+@router.delete("/api/config")
+async def clear_config(request: Request):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    source = get_api_key_source()
+    if source == "env":
+        raise HTTPException(
+            status_code=400,
+            detail="API Key 来自环境变量，无法从界面清除",
+        )
+    delete_api_key()
+    reset_key_ring()
+    reset_rate_limiter()
+    return {"ok": True}
+
+
+def _mask_key(key: str) -> str:
+    return f"{key[:6]}...{key[-4:]}" if len(key) > 12 else "***"
+
+
+def _key_id(key: str) -> str:
+    secret = os.environ.get("YOUCHUANG_CONFIG_ID_HMAC_KEY", "").encode("utf-8")
+    if not secret:
+        # 未配置时使用基于机器ID的派生密钥（非硬编码固定值）
+        import uuid as _uuid
+        secret = str(_uuid.getnode()).encode("utf-8") + b"-youchuang-config-id"
+    # 必须传入被哈希的 Key 原文，否则所有 Key 会算出同一个 ID
+    return hashlib.blake2b(key.encode("utf-8"), key=secret, digest_size=12).hexdigest()
+
+
+_METADATA_HOSTS = {"169.254.169.254", "metadata.google.internal", "fd00:ec2::254"}
+
+
+def _validate_gateway_url(raw: str) -> str:
+    from urllib.parse import urlparse
+    url = (raw or "").strip().rstrip("/")
+    if not url:
+        return ""
+    if len(url) > 200:
+        raise HTTPException(status_code=422, detail="接口地址过长（最多 200 字符）")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=422, detail="接口地址必须是 http:// 或 https:// 开头的合法 URL")
+    host = (parsed.hostname or "").lower()
+    if host in _METADATA_HOSTS or host.startswith("169.254."):
+        raise HTTPException(status_code=422, detail="不允许指向云厂商元数据地址")
+    return url
+
+
+@router.get("/api/config/keys")
+async def get_config_keys():
+    items = get_api_keys_with_sources()
+    return {
+        "ok": True,
+        "key_count": len(items),
+        "source": get_api_keys_source(),
+        "keys": [
+            {"id": _key_id(it["key"]), "mask": _mask_key(it["key"]), "source": it["source"]}
+            for it in items
+        ],
+    }
+
+
+@router.delete("/api/config/keys")
+async def remove_config_key(request: Request, id: str = Form(""), key: str = Form("")):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    id = (id or "").strip()
+    key = (key or "").strip()
+    if not key and not id:
+        raise HTTPException(status_code=400, detail="Key 参数缺失")
+
+    items = get_api_keys_with_sources()
+    if key:
+        env_has = any(it["source"] == "env" and it["key"] == key for it in items)
+        config_has = any(it["source"] == "config" and it["key"] == key for it in items)
+        if not env_has and not config_has:
+            raise HTTPException(status_code=404, detail="Key 不存在")
+    else:
+        matched = [it for it in items if _key_id(it["key"]) == id]
+        if not matched:
+            raise HTTPException(status_code=404, detail="Key 不存在")
+        key = matched[0]["key"]
+        env_has = matched[0]["source"] == "env"
+        config_has = not env_has
+
+    changed, still_active = remove_api_key_single(key)
+    if not changed and env_has and not config_has:
+        raise HTTPException(
+            status_code=400,
+            detail="该 Key 来自环境变量（含 .env），请在启动环境 / .env 中移除",
+        )
+    reset_key_ring()
+    reset_rate_limiter()
+    masked = f"{key[:6]}...{key[-4:]}" if len(key) > 12 else "***"
+    return {
+        "ok": True,
+        "key_count": len(get_api_keys()),
+        "source": get_api_keys_source(),
+        "removed": masked,
+        "still_active": still_active,
+    }
+
+
+@router.post("/api/config/keys")
+async def save_config_keys(request: Request, keys_json: str = Form(""), append: bool = Form(False)):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    import json as _json
+
+    raw = (keys_json or "").strip()
+    keys = []
+    if raw:
+        try:
+            parsed = _json.loads(raw)
+            if isinstance(parsed, list):
+                keys = [str(k).strip() for k in parsed]
+            else:
+                keys = [str(parsed).strip()]
+        except _json.JSONDecodeError:
+            keys = [k.strip() for k in re.split(r"[\s,，;；]+", raw)]
+    keys = [k for k in keys if k]
+
+    if not keys:
+        if append:
+            return {"ok": True, "key_count": len(get_api_keys()), "source": get_api_keys_source()}
+        set_api_keys([])
+        reset_key_ring()
+        reset_rate_limiter()
+        return {"ok": True, "key_count": len(get_api_keys()), "source": get_api_keys_source()}
+
+    if append:
+        config = load_config()
+        existing = config.get("api_keys", []) or []
+        if not existing and config.get("api_key"):
+            existing = [config["api_key"]]
+        set_api_keys(existing + keys)
+    else:
+        set_api_keys(keys)
+    reset_key_ring()
+    reset_rate_limiter()
+    return {"ok": True, "key_count": len(get_api_keys()), "source": get_api_keys_source()}
+
+
+@router.get("/api/models")
+async def list_models(refresh: bool = False):
+    # 固定本地目录：用户从设置页选择模型，无需联网拉取 Agnes 模型列表（避免首次加载卡 5-16 秒）
+    from core.config import MODEL_CATALOG_IDS
+    return {"ok": True, "models": MODEL_CATALOG_IDS, "cached": True, "local": True}
+
+
+@router.post("/api/config/models")
+async def save_models(
+    request: Request,
+    text: str = Form(None),
+    image: str = Form(None),
+    video: str = Form(None),
+    video_chat: str = Form(None),
+):
+    require_local_or_admin(request)
+    if text is None or text.strip() == "":
+        raise HTTPException(status_code=400, detail="文本模型不能为空")
+    result = set_selected_models(text=text or None, image=image, video=video, video_chat=video_chat)
+    return {"ok": True, "models": result}
+
+
+@router.post("/api/config/watermark")
+async def save_watermark_config(request: Request, enabled: bool = Form(False)):
+    require_local_or_admin(request)
+    set_watermark_config(enabled=enabled)
+    return {"ok": True, "enabled": enabled}
+
+
+@router.post("/api/config/domain")
+async def save_youchuang_domain(request: Request, domain: str = Form(...)):
+    require_local_or_admin(request)
+    domain = domain.strip().lower()
+    if domain not in YOUCHUANG_DOMAIN_MAP:
+        raise HTTPException(
+            status_code=422,
+            detail=f"域名后缀必须为 {list(YOUCHUANG_DOMAIN_MAP.keys())} 之一",
+        )
+    set_youchuang_domain(domain)
+    return {"ok": True, "youchuang_domain": domain}
+
+
+@router.post("/api/config/base-url")
+async def save_custom_base_url(request: Request):
+    """保存 API Base URL（通用配置：text/image/video 三类可独立指向不同服务商）。
+
+    兼容旧格式：仅传 ``base_url`` 时作为三类共用地址（已废弃，建议传三类）。
+    """
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    content_type = request.headers.get("content-type", "")
+    text = image = video = None
+    if "application/json" in content_type:
+        data = await request.json()
+        text = (data.get("text") or "").strip() or None
+        image = (data.get("image") or "").strip() or None
+        video = (data.get("video") or "").strip() or None
+        legacy = (data.get("base_url") or "").strip()
+        if legacy:
+            if text is None:
+                text = legacy
+            if image is None:
+                image = legacy
+            if video is None:
+                video = legacy
+    else:
+        form = await request.form()
+        text = (form.get("text") or "").strip() or None
+        image = (form.get("image") or "").strip() or None
+        video = (form.get("video") or "").strip() or None
+        legacy = (form.get("base_url") or "").strip()
+        if legacy:
+            if text is None:
+                text = legacy
+            if image is None:
+                image = legacy
+            if video is None:
+                video = legacy
+    if not any((text, image, video)):
+        raise HTTPException(status_code=422, detail="地址不能为空")
+    if text:
+        text = _validate_gateway_url(text)
+    if image:
+        image = _validate_gateway_url(image)
+    if video:
+        video = _validate_gateway_url(video)
+    urls = set_base_urls(text=text, image=image, video=video)
+    return {"ok": True, "base_urls": urls}
+
+
+@router.post("/api/config/user-key")
+async def add_user_key_endpoint(request: Request):
+    """添加用户 Key 到密钥池（先验证 Key 有效性）。"""
+    from web.security import client_ip, require_rate_limit
+    require_rate_limit("add_user_key", client_ip(request), 20, 3600, "添加 Key 过于频繁，请稍后再试")
+    content_type = request.headers.get("content-type", "")
+
+    if "application/json" in content_type:
+        data = await request.json()
+        key_type = data.get("type", "").strip()
+        key = data.get("key", "").strip()
+    else:
+        form = await request.form()
+        key_type = form.get("type", "").strip()
+        key = form.get("key", "").strip()
+
+    if key_type not in ("chat", "image", "video"):
+        raise HTTPException(status_code=422, detail="type 必须为 chat / image / video")
+    if not key or len(key) > 256:
+        raise HTTPException(status_code=422, detail="key 长度不合法")
+
+    # ── 验证 Key 是否有效 ──
+    # Agnes 官方 Key：用 chat/completions 校验；第三方网关（如 Infistar）用各自 base_url 的
+    # GET /models 校验，避免拿 Agnes 端点误判外部网关 Key 无效。
+    from core.config import get_youchuang_base_url
+    from core.api.http_session import http_get, http_post
+
+    try:
+        base = get_youchuang_base_url(key_type)
+        if "agnes-ai" in base:
+            test_url = f"{base}/chat/completions"
+            test_payload = {
+                "model": "agnes-3.0-flash",
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 1,
+            }
+            resp = await asyncio.to_thread(
+                http_post,
+                test_url,
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json=test_payload,
+                timeout=10,
+            )
+            if resp.status_code in (401, 403):
+                return {"ok": False, "detail": "Key 无效，请检查后重试"}
+            if resp.status_code != 200:
+                return {"ok": False, "detail": f"接口返回 HTTP {resp.status_code}，Key 暂不可用"}
+        else:
+            resp = await asyncio.to_thread(
+                http_get,
+                f"{base.rstrip('/')}/models",
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=10,
+            )
+            if resp.status_code in (401, 403):
+                return {"ok": False, "detail": "Key 无效或没有权限，请检查后重试"}
+            if resp.status_code != 200:
+                return {"ok": False, "detail": f"网关返回 HTTP {resp.status_code}，Key 未通过验证"}
+    except Exception:
+        return {"ok": False, "detail": "Key 验证失败，请检查网络"}
+
+    # ── 验证通过才加入池子，并记录该验证设备可用于解锁额度（防他人冒用池里 Key 解锁） ──
+    from core.config import add_user_key
+    from core.usage import mark_key_verified
+    added = add_user_key(key_type, key)
+    mark_key_verified(request.headers.get("x-device-id", ""))
+    return {"ok": True, "added": added}
+
+
+# ═══════════════════════════════════════════════════
+# 供应商（Provider）配置：Agnes 免费 / Infistar 付费 / 自定义网关
+# ═══════════════════════════════════════════════════
+
+@router.get("/api/providers")
+async def get_providers():
+    from core.config import providers_snapshot
+    return {"ok": True, **providers_snapshot()}
+
+
+@router.post("/api/providers/{kind}")
+async def choose_provider(request: Request, kind: str, provider: str = Form(...)):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    from core.config import set_kind_provider, providers_snapshot
+    try:
+        set_kind_provider(kind, provider)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"ok": True, **providers_snapshot()}
+
+
+@router.post("/api/providers/{pid}/config")
+async def save_provider_config(
+    request: Request,
+    pid: str,
+    base_url: str = Form(None),
+    api_key: str = Form(None),
+    text_model: str = Form(None),
+    image_model: str = Form(None),
+    video_model: str = Form(None),
+):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    from core.config import set_provider_settings, get_provider_settings
+    clean_base = _validate_gateway_url(base_url) if base_url and base_url.strip() else base_url
+    if api_key and len(api_key) > 256:
+        raise HTTPException(status_code=422, detail="API Key 格式不正确")
+    try:
+        set_provider_settings(
+            pid,
+            base_url=clean_base,
+            api_key=api_key,
+            text_model=text_model,
+            image_model=image_model,
+            video_model=video_model,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"ok": True, "provider": get_provider_settings(pid)}
+
+
+@router.post("/api/providers/{pid}/test")
+async def test_provider(request: Request, pid: str, base_url: str = Form(""), api_key: str = Form("")):
+    """测试第三方网关连通性：GET /models 返回 200 即通过。"""
+    from web.security import client_ip, require_local_or_admin, require_rate_limit
+    require_local_or_admin(request)
+    require_rate_limit("provider_test", client_ip(request), 20, 60, "测试过于频繁，请稍后再试")
+    from core.config import get_provider_settings
+    if pid not in ("infistar", "custom"):
+        raise HTTPException(status_code=422, detail="只能测试 infistar 或 custom 供应商")
+    stored = get_provider_settings(pid, mask_key=False)
+    base = _validate_gateway_url(base or "") if (base := (base_url or stored.get("base_url") or "").strip().rstrip("/")) else ""
+    key = api_key.strip()
+    if not key or key.startswith("****"):
+        # 仅当测试地址与已存供应商地址一致时才复用已存 Key，避免把 Key 发到外部指定的新地址
+        stored_base = (stored.get("base_url") or "").strip().rstrip("/")
+        key = stored.get("api_key") if base == stored_base else ""
+    if not base:
+        return {"ok": False, "detail": "请先填写 Base URL"}
+    if not key:
+        return {"ok": False, "detail": "请先填写 API Key"}
+    from core.api.http_session import http_get
+    try:
+        resp = await asyncio.to_thread(
+            http_get,
+            f"{base}/models",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=12,
+        )
+        if resp.status_code == 200:
+            try:
+                data = resp.json()
+                ids = [m.get("id") for m in (data.get("data") or []) if isinstance(m, dict)]
+            except Exception:
+                ids = []
+            return {"ok": True, "detail": f"连接成功，可用模型 {len(ids)} 个", "models": ids[:60]}
+        if resp.status_code in (401, 403):
+            return {"ok": False, "detail": "Key 无效或没有权限"}
+        return {"ok": False, "detail": f"网关返回 HTTP {resp.status_code}"}
+    except Exception as e:
+        return {"ok": False, "detail": f"连接失败：{str(e)[:120]}"}
+
+
+@router.post("/api/providers/reset")
+async def reset_providers(request: Request):
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    from core.config import reset_all_providers_to_agnes, providers_snapshot
+    reset_all_providers_to_agnes()
+    return {"ok": True, **providers_snapshot()}
+
+
+@router.get("/api/model-capabilities")
+async def get_model_capabilities(kind: str = "video", model: str = ""):
+    """返回某模型的能力表；未传 model 时取当前选中模型。"""
+    from core.config import get_selected_models
+    from core.model_capabilities import get_video_capabilities
+    if kind != "video":
+        # 目前只有视频模型存在明显参数差异；图片/文本先返回最小能力集
+        selected = get_selected_models().get(kind, "")
+        return {
+            "ok": True,
+            "kind": kind,
+            "model": model or selected,
+            "capabilities": {
+                "provider": "agnes" if (model or selected).startswith("agnes-") else "external",
+                "modes": [{"value": "default", "label": "默认"}],
+                "durations": [],
+                "ratios": [],
+                "supports": {},
+                "notes": "",
+            },
+        }
+    target = model.strip() or get_selected_models().get("video", "")
+    caps = get_video_capabilities(target)
+    return {"ok": True, "kind": "video", **caps}
+
+
+@router.get("/api/config/queue-budget")
+async def get_queue_budget():
+    from core.config import get_video_queue_budget_minutes
+    return {"ok": True, "minutes": get_video_queue_budget_minutes()}
+
+
+@router.post("/api/config/queue-budget")
+async def save_queue_budget(request: Request, minutes: int = Form(0)):
+    require_local_or_admin(request)
+    from core.config import set_video_queue_budget_minutes
+    value = set_video_queue_budget_minutes(minutes)
+    return {"ok": True, "minutes": value}

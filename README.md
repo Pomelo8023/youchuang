@@ -1,0 +1,272 @@
+<div align="center">
+  <img src="docs/banner.svg" alt="柚创 YouChuang — 本地优先的 AI 视频与多模态创作工作台" width="100%">
+</div>
+
+<p align="center">
+  <a href="https://github.com/Pomelo8023/youchuang/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Pomelo8023/youchuang/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat-square&logo=fastapi&logoColor=white">
+  <img alt="Vue" src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white">
+  <img alt="Backend Tests" src="https://img.shields.io/badge/Tests-361%20passed-2e7d32?style=flat-square&logo=pytest&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square">
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6?style=flat-square">
+</p>
+
+<p align="center">
+  <b>本地优先 · 无广告 · 像 App 一样干净的 AI 创作工作台</b><br>
+  灵感对话 → 图片 / 视频生成 → 短剧 / 多镜头 / 数字人 / 诗歌流水线 → 配音字幕合成 · 电脑与局域网手机端通用
+</p>
+
+<p align="center">
+  <a href="#quickstart">⬇️ 快速开始</a> ·
+  <a href="#what">✨ 这是什么</a> ·
+  <a href="#features">🎯 核心亮点</a> ·
+  <a href="#preview">📱 界面预览</a> ·
+  <a href="#arch">🧠 架构说明</a> ·
+  <a href="#models">🎛️ 模型与供应商</a> ·
+  <a href="#deploy">🌐 服务器部署</a> ·
+  <a href="#security">🔐 安全说明</a>
+</p>
+
+<div align="center">
+  <img src="docs/preview.png" alt="柚创 YouChuang 桌面与手机端界面预览" width="100%">
+</div>
+
+---
+
+<a id="what"></a>
+## ✨ 这是什么
+
+**柚创（YouChuang）** 是一套运行在你自己电脑或服务器上的 AI 创作工作台（FastAPI + Vue 3）。它解决的是很多网页版套壳工具的共同痛点：**满屏广告、所有控件挤在一个页面、配色和弹窗割裂、API Key 要交给别人托管**。
+
+柚创把界面做成了干净的「聊天 + 创作台 + 我的」三栏 App 结构，同时把后端做成了可并行的任务流水线引擎：
+
+- **纯净无广告**：没有任何弹窗广告、推广位或第三方统计脚本（GA 默认完全关闭，只有你自己设置环境变量才会启用）。
+- **本地优先**：用户数据、任务记录、生成产物和配置文件保存在你自己的机器上，Key 由你自己填写和管理。
+- **前端零 Node 可跑**：仓库已提交构建好的 `static/` 前端产物，clone 下来装好 Python 依赖即可直接启动；二次开发时再跑 Vite 构建。
+- **多模型供应商**：支持 Agnes 系列模型、Infistar 网关与自定义 OpenAI 兼容网关，可按用途分开配置聊天 / 图片 / 视频 Key 与 Base URL。
+
+> 说明：代码开源免费（MIT），但调用第三方模型 API 产生的额度或费用取决于对应服务商（如 Agnes、Infistar 或你自己的网关），与开源项目本身无关。
+
+---
+
+<a id="features"></a>
+## 🎯 核心亮点
+
+| 模块 | 功能说明 |
+| --- | --- |
+| 💬 **灵感对话（类豆包交互）** | AI 回复无气泡纯文本流、820px 居中阅读列，自带灵感提示卡；支持对话生成视频提示词与快捷创作 |
+| 🎨 **全能创作台** | 图片生成、简单视频、图生视频、关键帧动画、多参考图、创意长视频等模式统一表单，三列工具卡直达任务列表 / 风格预设 / 画廊 |
+| 📸 **图片生成与参考图** | 尺寸档位（1K–4K）、比例、张数与风格选择，支持最多 5 张参考图，后台队列异步生成不阻塞请求 |
+| 🎛️ **模型参数能力表** | `core/model_capabilities.py` 统一管理各模型支持的时长、比例、首尾帧、参考音频等能力；前端按模型动态渲染参数，后端兜底裁剪，避免发出上游不支持的参数 |
+| 🔀 **多供应商与排队策略** | 支持内置 Agnes、Infistar、自定义 OpenAI 兼容网关；预置豆包 Seedance、Wan、即梦、MiniMax H3 等展示项；排队中可切换「智能切换 / 只等 2.5 / 改用 2.0」策略，续传失败任务 |
+| 🎬 **短剧创作工作台** | 独立的短剧创作页（`ShortDramaPage`），从剧本故事、角色场景拆镜到分镜生成与成片串联 |
+| 🎞️ **四条专业视频流水线** | 多镜头（`multi_scene.py`）、创意稿件（`manuscript_video.py` + `creative/`）、数字人/主播口播（`anchor_video.py`）、诗歌视频（`poetry_video.py`），统一继承 `BasePipeline` |
+| ⏸️ **检查点暂停与恢复** | 流水线支持检查点暂停（`CheckpointPause`），手动确认分步产物后再继续，也可在中断后恢复 |
+| 🔊 **配音、字幕与合成** | Edge-TTS 免费语音合成、音色目录、SRT 字幕生成与烧录、水印开关、MoviePy 隔离临时音频合成（并发不串音） |
+| 📡 **实时进度与后台队列** | WebSocket 实时进度推送 + 断线指数退避重连，页面隐藏时暂停轮询；任务离开页面云端继续跑，支持停止、续传、删除与模型切换 |
+| 📲 **多端与多语言** | 响应式桌面/移动界面、暗色暖黑与亮色暖白双主题、本地圆体字体；内置多语言 i18n 懒加载；支持局域网手机浏览器直接访问或 Capacitor 打包 APK |
+
+---
+
+<a id="preview"></a>
+## 📱 界面预览
+
+<table>
+  <tr>
+    <td align="center"><b>聊天首页（无 AI 气泡纯净排版）</b></td>
+    <td align="center"><b>创作台（三列工具卡 + 动态参数面板）</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshot-chat.png" alt="聊天页" width="100%"></td>
+    <td><img src="docs/screenshot-studio.png" alt="创作台" width="100%"></td>
+  </tr>
+</table>
+
+---
+
+<a id="quickstart"></a>
+## ⬇️ 快速开始（本地运行）
+
+### 环境要求
+
+- **Python 3.10+**
+- **ffmpeg**（视频拼接与音频处理依赖；Windows 可 `winget install Gyan.FFmpeg`，Linux `sudo apt install ffmpeg`）
+- 可选：**Node.js 20+**（只有修改前端源码重新构建时才需要，普通运行不用装）
+
+### 方式一：一键脚本（推荐新手）
+
+| 平台 | 启动方式 | 默认端口 |
+| --- | --- | --- |
+| Windows | 双击 `start.bat`（自动建 `.venv`、装依赖、启动并打开浏览器） | `8765` |
+| Windows（免建 venv） | 双击 `start_local_server.bat`（用已有 `.venv` 或系统 `python` 运行） | `8766`（可用环境变量 `PORT` 覆盖） |
+| Linux / macOS | `chmod +x start.sh && ./start.sh` | `8765` |
+
+启动后在浏览器打开 `http://localhost:8765`。
+
+### 方式二：手动运行
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/Pomelo8023/youchuang.git
+cd youchuang
+
+# 2. 创建并激活虚拟环境
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS:
+source .venv/bin/activate
+
+# 3. 安装依赖
+pip install -r requirements.txt
+
+# 4.（可选）配置 .env，也可稍后在网页「我的 → API 配置」里填 Key
+cp .env.example .env
+
+# 5. 启动服务（默认 0.0.0.0:8765，可用 PORT / HOST 环境变量覆盖）
+python server.py
+```
+
+### 同一局域网用手机访问
+
+电脑启动后保持运行，手机连**同一个 Wi-Fi**，浏览器访问：
+
+```
+http://电脑局域网IP:8765
+```
+
+> Windows 首次局域网访问如果打不开，检查 Windows 防火墙是否放行了 Python/对应端口的入站连接。
+
+---
+
+<a id="models"></a>
+## 🎛️ 模型与供应商配置
+
+进入「**我的 → API 配置 / 模型选择 / 供应商与付费模型 / 模型地址**」即可在页面上完成配置：
+
+1. **API Key 与 Base URL**：聊天、图片、视频可分别设置 Key、模型名与 Base URL；支持 `.env` 里的 `YOUCHUANG_API_KEY`（及 `_2`、`_3` 多 Key 轮询）作为服务端默认 Key。
+2. **默认 Agnes 接口地址**：推荐 `https://apihub.agnes-ai.cn/v1`（国内网络更稳定；默认文本 `agnes-3.0-flash`、图片 `agnes-image-2.5-flash`、视频 `agnes-video-2.5-flash`，以官方当前可用模型为准）。
+3. **Infistar / 第三方付费网关**：在「供应商与付费模型」里选择 `https://infistar.ai/v1` 或 `https://infistar.cc/v1`，或填入你自己的 OpenAI 兼容接口地址（如 `https://your-gateway.com/v1`）和付费 Key。模型能力表对非内置模型会先按通用视频网关参数渲染，具体首尾帧、参考音频支持情况以网关实际实现为准。
+4. **管理员权限**：涉及修改全局配置（模型、域名、水印、额度、供应商、工作区等）的写接口需要本机请求或管理员令牌；部署到公网时请在「API 配置」或 `.env` 设置强密码 `YOUCHUANG_ADMIN_PASSWORD`。
+5. **APK 后端地址**：Android 打包默认 `applicationId` 为 `cn.xioyun.youchuang`，APK 内默认连接 `http://127.0.0.1:8765`。真机 APK 要连你的服务器时，在 WebView 控制台执行：
+   ```js
+   localStorage.setItem('yc_api_origin', 'https://你的服务器域名');
+   location.reload();
+   ```
+
+---
+
+<a id="arch"></a>
+## 🧠 架构与目录说明
+
+```mermaid
+flowchart LR
+    A["桌面浏览器 / 手机浏览器 / APK"] --> B["Vue 3 + Vite 前端<br/>聊天 · 创作台 · 短剧页 · 我的"]
+    B -->|REST /api| C["FastAPI 服务 server.py"]
+    B <-->|WebSocket /ws 进度推送| C
+    C --> D["任务队列与 TaskManager<br/>限流 / 额度 / 并发信号量"]
+    D --> E["流水线层 BasePipeline<br/>短剧 · 多镜头 · 稿件 · 主播 · 诗歌"]
+    C --> F["模型参数能力表<br/>model_capabilities.py"]
+    E --> G["模型网关层 core/api<br/>Agnes / Infistar / 自定义兼容接口"]
+    E --> H["音频 TTS 与字幕<br/>Edge-TTS · SRT"]
+    E --> I["合成器 core/compositor<br/>MoviePy 隔离合成 · 水印 · 拼接"]
+    G --> J[("本地工作目录 .working_dir/<br/>任务产物与中间文件")]
+    I --> J
+    J -->|视频/图片流式回放| B
+```
+
+```text
+youchuang/
+├── server.py                  # FastAPI 入口、中间件、静态资源挂载与 uvicorn 启动
+├── core/
+│   ├── api/                   # 模型 HTTP 会话、重试、网关调用
+│   ├── audio/                 # Edge-TTS 语音合成与音色目录
+│   ├── compositor/            # 视频拼接、字幕烧录、水印、MoviePy 隔离输出
+│   ├── pipelines/             # 多镜头/稿件/主播/诗歌/简单/创意视频流水线
+│   ├── screenwriter/          # 故事、角色、场景编剧辅助
+│   ├── model_capabilities.py  # 各模型参数能力表（前后端共用裁剪规则）
+│   └── task_manager.py        # 任务状态机与并发管理
+├── web/
+│   ├── routes/                # chat / image / video / task / config / gallery / ws 等路由
+│   └── security.py            # 本机判断、Origin 校验、请求限流等安全辅助
+├── frontend/                  # Vue 3 + TypeScript + Vite + Capacitor 源码
+├── static/                    # 已构建的前端产物（直接运行无需 Node）与本地字体
+├── resource/                  # 字幕烧录字体与预设资源
+├── deploy/nginx_youchuang.conf # Nginx 反代参考（含 WebSocket 与 SSE 配置）
+├── scripts/                   # 清理旧任务、回归脚本等运维工具
+├── tests/                     # pytest 测试集（当前 361 项）
+└── .github/workflows/ci.yml   # GitHub Actions：pytest + 前端类型检查与构建
+```
+
+---
+
+<a id="deploy"></a>
+## 🌐 部署到自己的服务器（含宝塔）
+
+1. 将整个项目上传到服务器（例如 `/www/wwwroot/youchuang`），安装 `python3`、`python3-venv` 和 `ffmpeg`。
+2. 用 `start.sh` 或进程守护工具（systemd / supervisor / 宝塔 Python 项目管理器）运行 `server.py`，保持后端监听本机或内网端口（默认 `8765`）。建议生产环境绑定本机回环：
+   ```bash
+   HOST=127.0.0.1 PORT=8765 .venv/bin/python server.py
+   ```
+3. 在宝塔网站配置文件中，参考 `deploy/nginx_youchuang.conf` 替换 `location` 规则：
+   - `/ws/` 单独反代并带上 `Upgrade` / `Connection "upgrade"` 头，`proxy_read_timeout 3600s`；
+   - `/api/` 关闭 `proxy_buffering` 和 `proxy_request_buffering`（保证 SSE 流式聊天与大文件上传顺畅），`client_max_body_size 50m`；
+   - 其余路径统一反代到 `http://127.0.0.1:8765`。
+4. 保存后执行 `nginx -t && nginx -s reload`。**请用 HTTPS 域名访问**：代码中的 HSTS 与 WebSocket `wss://` 自适应在 HTTPS 站点下工作更稳定，且避免浏览器拦截混合内容。
+
+---
+
+<a id="dev"></a>
+## 🛠️ 二次开发与测试
+
+```bash
+# 后端测试（安装开发依赖后）
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -p no:cacheprovider
+
+# 前端开发与构建
+cd frontend
+npm ci
+npm run dev          # 开发模式（已配置 /api 与 /ws 代理到本地后端）
+npm run build:check  # 类型检查 + 生产构建，输出到 ../static
+```
+
+提交代码后 GitHub Actions（`.github/workflows/ci.yml`）会自动在 Windows 环境跑后端 `pytest` 和前端 `npm run build:check`。
+
+---
+
+<a id="android"></a>
+## 🤖 Android APK 打包（可选）
+
+前端已集成 Capacitor（`frontend/capacitor.config.ts`），Android 工程位于 `frontend/android/`：
+
+```bash
+cd frontend
+npm ci
+npm run build
+npx cap sync android
+cd android
+./gradlew assembleDebug   # 或使用 Android Studio 打开构建
+```
+
+APK 需要能访问后端：先在控制台设置 `yc_api_origin`（见上文「模型与供应商配置」），或修改 `frontend/src/api/index.ts` 中的 `DEFAULT_LOCAL_ORIGIN` 后重新构建。
+
+---
+
+<a id="security"></a>
+## 🔐 安全与隐私说明
+
+1. **绝不要上传的文件**（已在 `.gitignore` 中忽略）：`.env`、`.youchuang_config/`、`.working_dir/`、`logs/`。其中 `.youchuang_config/config.json` 以明文保存你的 API Key 和管理员密码，分享源码或备份时务必排除。
+2. **统计与外部上报**：默认不加载任何 Google Analytics 或其他埋点脚本；只有构建者主动设置 `VITE_GA_MEASUREMENT_ID` 环境变量重新构建前端时才会启用统计。模型生成请求仅发往你配置的模型接口地址。
+3. **公网安全建议**：服务端默认 `HOST=0.0.0.0` 方便局域网手机访问，如果你直接暴露到公网，请务必设置强 `YOUCHUANG_ADMIN_PASSWORD`、开启 HTTPS，并通过 Nginx 限流；非本机请求默认受限流与管理员校验保护。
+4. **上游与第三方**：模型接口与内容审核政策由对应服务商决定，请遵守其使用条款；生成内容的合规责任由使用者自行承担。
+
+---
+
+## 🙏 致谢与许可证
+
+- 本项目部分基础模块源自开源项目 [lcy362/agnes-video-generator](https://github.com/lcy362/agnes-video-generator)（MIT License），在此感谢原作者；在此基础上重构了界面与交互、多供应商网关、参数能力表、图片异步队列、安全与权限边界及多条视频流水线。本仓库 `LICENSE` 同时保留上游与后续贡献者的版权声明。
+- 界面使用「寒蝉全圆体（ChillRoundF）」圆体字体（免费可商用，作者 ChillFish），字体来源说明见 `static/fonts/README.md`。
+- 仓库托管在 GitHub 上：`Pomelo8023/youchuang`。
+
+本项目代码采用 **[MIT License](LICENSE)** 开源，欢迎 Star、Issue 与 PR。

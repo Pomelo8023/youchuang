@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171C18"/>
+      <stop offset="55%" stop-color="#202920"/>
+      <stop offset="100%" stop-color="#131714"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 60) rotate(25) scale(420 280)">
+      <stop stop-color="#7A9B7A" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#7A9B7A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1080 260) rotate(-150) scale(420 260)">
+      <stop stop-color="#D4A574" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#D4A574" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A8C8A6"/>
+      <stop offset="100%" stop-color="#6B8E6B"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="42"/></filter>
+  </defs>
+  <rect width="1200" height="300" rx="26" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="26" fill="url(#glow1)"/>
+  <rect width="1200" height="300" rx="26" fill="url(#glow2)"/>
+  <!-- decorative geometric frames on right -->
+  <g opacity="0.85">
+    <rect x="880" y="46" width="270" height="208" rx="22" fill="#FFFFFF" fill-opacity="0.03" stroke="#7A9B7A" stroke-opacity="0.28"/>
+    <rect x="906" y="74" width="150" height="88" rx="14" fill="#7A9B7A" fill-opacity="0.12" stroke="#8BA888" stroke-opacity="0.35"/>
+    <circle cx="940" cy="102" r="9" fill="#D4A574" fill-opacity="0.85"/>
+    <path d="M914 154 L952 122 L978 146 L996 128 L1042 154" stroke="#8BA888" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="1068" y="74" width="58" height="58" rx="16" fill="#7A9B7A" fill-opacity="0.25"/>
+    <path d="M1097 86 L1101 98 L1113 102 L1101 106 L1097 118 L1093 106 L1081 102 L1093 98 Z" fill="#A8C8A6"/>
+    <rect x="906" y="178" width="220" height="52" rx="26" fill="#7A9B7A"/>
+    <circle cx="938" cy="204" r="10" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+    <path d="M930 218 Q938 208 946 218" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <text x="960" y="211" fill="#FFFFFF" font-size="18" font-weight="600" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">本地优先 · 纯净创作</text>
+  </g>
+  <!-- logo emblem -->
+  <g transform="translate(64, 66)">
+    <rect width="66" height="66" rx="18" fill="#7A9B7A" fill-opacity="0.16" stroke="#8BA888" stroke-opacity="0.45" stroke-width="1.5"/>
+    <path d="M33 14 L37.5 28.5 L52 33 L37.5 37.5 L33 52 L28.5 37.5 L14 33 L28.5 28.5 Z" fill="url(#brand)"/>
+  </g>
+  <text x="150" y="114" font-size="48" font-weight="700" fill="#EDF3EC" letter-spacing="1" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">柚创 YouChuang</text>
+  <text x="66" y="176" font-size="23" fill="#B6C8B2" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">本地优先的 AI 视频 · 图片 · 短剧多模态创作工作台</text>
+  <!-- pills -->
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="15" font-weight="500">
+    <rect x="66" y="204" width="152" height="36" rx="18" fill="#7A9B7A" fill-opacity="0.18" stroke="#7A9B7A" stroke-opacity="0.35"/>
+    <text x="88" y="228" fill="#A8C8A6">多模型供应商切换</text>
+    <rect x="230" y="204" width="246" height="36" rx="18" fill="#7A9B7A" fill-opacity="0.18" stroke="#7A9B7A" stroke-opacity="0.35"/>
+    <text x="252" y="228" fill="#A8C8A6">短剧 · 多镜头 · 数字人 · 诗歌</text>
+    <rect x="488" y="204" width="196" height="36" rx="18" fill="#D4A574" fill-opacity="0.14" stroke="#D4A574" stroke-opacity="0.32"/>
+    <text x="510" y="228" fill="#E4BE92">无广告 · 数据存本地</text>
+    <rect x="696" y="204" width="154" height="36" rx="18" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <text x="718" y="228" fill="#B8C2B8">FastAPI + Vue 3</text>
+  </g>
+</svg>
