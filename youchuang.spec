@@ -51,6 +51,16 @@ exe = EXE(
     icon=_icon,
 )
 
+# 去掉 hook-imageio_ffmpeg 自动重复带入的 ffmpeg 二进制（启动器已注入 YouChuang/ffmpeg/ffmpeg.exe）
+def _is_dup_ff(item):
+    dest, src = str(item[0]).lower(), str(item[1]).lower()
+    is_img_bin = ("imageio_ffmpeg" in src and src.endswith((".exe", ".bin")))
+    is_img_dest = ("imageio_ffmpeg" in dest and dest.endswith((".exe", ".bin")))
+    return is_img_bin or is_img_dest
+
+a.binaries = [b for b in a.binaries if not _is_dup_ff(b)]
+a.datas = [d for d in a.datas if not _is_dup_ff(d)]
+
 coll = COLLECT(
     exe,
     a.binaries,

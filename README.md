@@ -84,6 +84,23 @@
 
 ---
 
+<a id="desktop-exe"></a>
+## 💻 Windows 桌面版（免安装 EXE，双击即用）
+
+不想配置 Python 和 FFmpeg 环境？可以直接使用打包好的 Windows 桌面版：
+
+1. 在 [GitHub Releases](https://github.com/Pomelo8023/youchuang/releases) 下载 `YouChuang-windows-x64.zip`（约 116 MB）。
+2. 解压到**桌面或 D 盘**（不要放进需要管理员权限的 `C:\Program Files`）。
+3. 双击文件夹里的 **`YouChuang.exe`**，稍等几秒会自动打开默认浏览器进入创作界面。
+4. 首次运行若出现蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」；若需手机连同一 Wi-Fi 访问，防火墙弹窗请勾选「专用网络」并允许。
+5. 打开网页右上角「我的 → API Key / 供应商」，直接填写你的模型 Key 即可开始使用。
+
+**便携设计**：所有配置（`.youchuang_config/`）、作品（`.working_dir/`）和日志（`logs/`）都保存在 `YouChuang.exe` 同级目录，重启不丢；搬电脑直接整文件夹复制即可。默认端口 8765 被占用时会自动顺延到空闲端口（控制台会显示实际地址）。
+
+也可以自己打包源码：安装依赖后执行 `powershell -ExecutionPolicy Bypass -File scripts/build_exe.ps1`（或直接用 `python desktop_launcher.py` 运行桌面启动器；EXE 自检可运行 `YouChuang.exe --self-test --no-browser`）。
+
+---
+
 <a id="quickstart"></a>
 ## ⬇️ 快速开始（本地运行）
 
