@@ -271,8 +271,9 @@ onUnmounted(() => {
 }
 .yc-history-title { font-size: 18px; font-weight: 600; color: var(--yc-text-primary); }
 .yc-history-close {
-  width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-  border-radius: 8px; color: var(--yc-text-tertiary);
+  width: 44px; height: 44px; min-height: 0; padding: 0; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; color: var(--yc-text-tertiary);
 }
 .yc-history-close:hover { color: var(--yc-text-primary); background: var(--yc-surface); }
 
@@ -328,7 +329,8 @@ onUnmounted(() => {
 }
 .yc-history-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
 .yc-history-item-btn {
-  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; min-height: 0; padding: 0; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
   border-radius: 8px; color: var(--yc-text-tertiary);
 }
 .yc-history-item-btn:hover { color: var(--yc-text-primary); background: var(--yc-surface); }

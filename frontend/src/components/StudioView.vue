@@ -1636,8 +1636,8 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 700;
-  background: var(--color-paper, #f4f3ee);
-  padding: 16px;
+  background: var(--yc-bg);
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 

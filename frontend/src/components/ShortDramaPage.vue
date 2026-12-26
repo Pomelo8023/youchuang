@@ -74,6 +74,8 @@ const mode = ref<'oneclick' | 'manual'>('oneclick')
 .yc-drama-back {
   width: 40px;
   height: 40px;
+  min-height: 0;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;

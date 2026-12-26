@@ -885,6 +885,9 @@ async function submitDrama() {
   justify-content: center;
   width: 28px;
   height: 28px;
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
   border-radius: 6px;
   border: none;
   background: transparent;
@@ -965,7 +968,9 @@ async function submitDrama() {
   right: -6px;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
   background: var(--yc-danger);
   color: #fff;
   border: none;
@@ -1182,7 +1187,8 @@ async function submitDrama() {
   right: -4px;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  min-height: 0;
+  border-radius: 50%;
   background: var(--yc-danger);
   color: #fff;
   border: none;

@@ -69,6 +69,7 @@ function cancel() {
 .yc-modal-btn {
   flex: 1;
   height: 42px;
+  min-height: 0;
   border: none;
   border-radius: 12px;
   font-size: 14px;

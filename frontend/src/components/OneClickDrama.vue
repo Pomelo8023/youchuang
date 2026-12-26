@@ -811,7 +811,8 @@ async function handleSubmit() {
   right: 6px;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  min-height: 0;
+  border-radius: 50%;
   background: var(--yc-danger, #e05959);
   color: #fff;
   border: none;
@@ -1091,7 +1092,8 @@ async function handleSubmit() {
   right: -6px;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  min-height: 0;
+  border-radius: 50%;
   background: var(--yc-danger, #e05959);
   color: #fff;
   border: none;

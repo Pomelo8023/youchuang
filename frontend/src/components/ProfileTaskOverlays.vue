@@ -160,6 +160,9 @@ function mediaUrl(task: ProfileTask): string {
 .yc-video-manager-back {
   width: 44px;
   height: 44px;
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
