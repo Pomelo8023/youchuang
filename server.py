@@ -148,24 +148,40 @@ class RequestSizeLimitMiddleware:
 class OriginGuardMiddleware(BaseHTTPMiddleware):
     """轻量 CSRF / 跨站写入防护：非安全方法若携带 http(s) Origin，须与本站同源或在允许列表内。
 
-    不带 Origin 的请求（curl、脚本、本机工具）与 APK file://（Origin: null）放行。
+    - 无 Origin 的请求（curl、脚本、本机工具）保持放行；
+    - 同源比较精确到 host:port，不再无条件放行任意 localhost 端口；
+    - Origin: null（沙盒 iframe / file://）默认拒绝，仅允许未携带跨站 Fetch 元数据的旧版桌面壳，
+      确需放行时设置 YOUCHUANG_ALLOW_NULL_ORIGIN=1。
     """
+
+    _DEFAULT_ALLOWED_ORIGINS = {
+        "http://127.0.0.1:8765", "http://localhost:8765",
+        "http://127.0.0.1:5173", "http://localhost:5173",
+        "capacitor://localhost", "ionic://localhost",
+        "http://localhost", "https://localhost",
+    }
 
     async def dispatch(self, request: Request, call_next):
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            origin = request.headers.get("origin", "")
-            if origin and origin != "null":
+            origin = (request.headers.get("origin") or "").strip()
+            if origin == "null":
+                allow_null = os.environ.get("YOUCHUANG_ALLOW_NULL_ORIGIN", "") == "1"
+                fetch_site = (request.headers.get("sec-fetch-site") or "").lower()
+                if not allow_null and fetch_site == "cross-site":
+                    return JSONResponse(status_code=403, content={"detail": "跨站写入请求已被拒绝"})
+            elif origin:
                 from urllib.parse import urlsplit
                 parsed = urlsplit(origin)
-                origin_host = (parsed.hostname or "").lower()
-                host_header = (request.headers.get("host") or "").split(":")[0].lower()
-                allowed_extra = {o.strip() for o in os.environ.get("YOUCHUANG_CORS_ORIGINS", "").split(",") if o.strip()}
-                if (
-                    parsed.scheme in ("http", "https", "capacitor")
-                    and origin not in allowed_extra
-                    and not (origin_host and origin_host == host_header)
-                    and origin_host not in ("localhost", "127.0.0.1")
-                ):
+                if parsed.scheme not in ("http", "https", "capacitor") or not parsed.netloc:
+                    return JSONResponse(status_code=403, content={"detail": "跨站写入请求已被拒绝"})
+                host_header = (request.headers.get("host") or "").strip().lower()
+                allowed_extra = self._DEFAULT_ALLOWED_ORIGINS | {
+                    o.strip().lower()
+                    for o in os.environ.get("YOUCHUANG_CORS_ORIGINS", "").split(",")
+                    if o.strip()
+                }
+                normalized = f"{parsed.scheme.lower()}://{parsed.netloc.lower()}".rstrip("/")
+                if normalized not in allowed_extra and parsed.netloc.lower() != host_header:
                     return JSONResponse(status_code=403, content={"detail": "跨站写入请求已被拒绝"})
         return await call_next(request)
 

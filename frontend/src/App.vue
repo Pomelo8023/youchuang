@@ -375,7 +375,8 @@ onUnmounted(() => {
   flex: 1;
   overflow: hidden;
   position: relative;
-  z-index: 1;
+  /* 高于底部导航（100）与顶栏（100），让主内容区内的底部弹层遮罩完整覆盖导航栏，避免弹层被导航栏压住 */
+  z-index: 200;
 }
 
 .yc-tab-fade-enter-active,

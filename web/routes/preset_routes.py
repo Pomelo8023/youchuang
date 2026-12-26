@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Form, HTTPException
+from fastapi import APIRouter, Form, HTTPException, Request
 
+from web.security import require_local_or_admin
 from core.presets import (
     create_user_preset,
     delete_user_preset,
@@ -36,7 +37,8 @@ async def list_presets():
 
 
 @router.post("/api/presets")
-async def save_preset(name: str = Form(...), prompt: str = Form(...)):
+async def save_preset(request: Request, name: str = Form(...), prompt: str = Form(...)):
+    require_local_or_admin(request)
     if not prompt.strip():
         raise HTTPException(status_code=422, detail="提示词不能为空")
     preset = create_user_preset(name, prompt)
@@ -44,7 +46,8 @@ async def save_preset(name: str = Form(...), prompt: str = Form(...)):
 
 
 @router.delete("/api/presets/{preset_id}")
-async def delete_preset(preset_id: str):
+async def delete_preset(preset_id: str, request: Request):
+    require_local_or_admin(request)
     if preset_id in get_system_preset_ids():
         raise HTTPException(status_code=400, detail="系统预设为只读，不可删除")
     if not delete_user_preset(preset_id):

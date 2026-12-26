@@ -1488,7 +1488,23 @@ onMounted(() => {
   color: var(--yc-brand);
 }
 
-.yc-profile-name { font-size: 21px; font-weight: 700; color: var(--yc-text-primary); letter-spacing: 0.02em; }
+.yc-profile-name { font-size: 21px; font-weight: 700; color: var(--yc-text-primary); letter-spacing: 0.02em; display: inline-flex; align-items: center; gap: 8px; }
+.yc-edit-nickname-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--yc-border);
+  background: var(--yc-surface);
+  color: var(--yc-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.yc-edit-nickname-btn:hover { color: var(--yc-brand); border-color: var(--yc-brand); }
 .yc-profile-email { font-size: 13px; color: var(--yc-text-tertiary); }
 
 .yc-profile-stats {

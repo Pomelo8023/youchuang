@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
+import threading
 import uuid
 from datetime import datetime, timedelta
 
@@ -21,6 +23,17 @@ os.makedirs(COMMENTS_DIR, exist_ok=True)
 
 # 频率限制：1 分钟 1 条
 RATE_LIMIT_SECONDS = 15
+
+# 评论读改写串行锁，避免并发发布/删除互相覆盖
+_COMMENTS_LOCK = threading.Lock()
+
+
+def _clean_text(value, max_length: int) -> str:
+    """把客户端字段安全规范为去首尾空白的字符串，并限制长度。"""
+    if not isinstance(value, str):
+        return ""
+    cleaned = "".join(ch for ch in value if ch in ("\n", "\t") or ord(ch) >= 32).strip()
+    return cleaned[:max_length]
 
 
 def _get_today_file() -> str:
@@ -48,11 +61,18 @@ def _load_comments(file_path: str) -> list:
 
 
 def _save_comments(file_path: str, comments: list):
-    """写入留言文件（原子写）。"""
-    tmp_path = file_path + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(comments, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, file_path)
+    """写入留言文件（同目录唯一临时文件 + 原子替换，避免并发写冲突）。"""
+    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(file_path), prefix=".comments-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(comments, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, file_path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 @router.post("/api/comments")
@@ -63,50 +83,52 @@ async def post_comment(request: Request):
     content_type = request.headers.get("content-type", "")
 
     if "application/json" in content_type:
-        data = await request.json()
-        content = data.get("content", "").strip()
-        device_id = data.get("device_id", "").strip()
-        nickname = data.get("nickname", "").strip()
-        reply_to = data.get("reply_to", "").strip()
+        try:
+            data = await request.json()
+        except Exception:
+            raise HTTPException(status_code=422, detail="请求内容格式不正确")
+        if not isinstance(data, dict):
+            raise HTTPException(status_code=422, detail="请求内容格式不正确")
     else:
         form = await request.form()
-        content = form.get("content", "").strip()
-        device_id = form.get("device_id", "").strip()
-        nickname = form.get("nickname", "").strip()
-        reply_to = form.get("reply_to", "").strip()
+        data = form
+    content = _clean_text(data.get("content", ""), 501)
+    device_id = _clean_text(data.get("device_id", ""), 128)
+    nickname = _clean_text(data.get("nickname", ""), 30)
+    reply_to = _clean_text(data.get("reply_to", ""), 64)
 
     if not content:
         raise HTTPException(status_code=422, detail="留言不能为空")
     if len(content) > 500:
         raise HTTPException(status_code=422, detail="留言最多 500 字符")
     if not device_id:
-        device_id = request.headers.get("X-Device-Id", "unknown")
+        device_id = _clean_text(request.headers.get("X-Device-Id", ""), 128) or "unknown"
 
-    # 频率限制：同一设备 1 分钟 1 条
+    # 频率限制：同一设备 1 分钟 1 条；读改写全程持锁
     today_file = _get_today_file()
-    comments = _load_comments(today_file)
-
     now = datetime.now()
-    for c in comments:
-        if c.get("device_id") == device_id and not c.get("deleted", False):
-            try:
-                created = datetime.fromisoformat(c["created_at"])
-                if (now - created).total_seconds() < RATE_LIMIT_SECONDS:
-                    raise HTTPException(status_code=429, detail="发言太快了，休息一下～")
-            except (ValueError, KeyError):
-                pass
+    with _COMMENTS_LOCK:
+        comments = _load_comments(today_file)
+        for c in comments:
+            if c.get("device_id") == device_id and not c.get("deleted", False):
+                try:
+                    created = datetime.fromisoformat(c["created_at"])
+                    if (now - created).total_seconds() < RATE_LIMIT_SECONDS:
+                        raise HTTPException(status_code=429, detail="发言太快了，休息一下～")
+                except (ValueError, KeyError):
+                    pass
 
-    comment = {
-        "id": uuid.uuid4().hex[:12],
-        "device_id": device_id,
-        "content": content,
-        "nickname": nickname,
-        "reply_to": reply_to,
-        "created_at": now.isoformat(),
-        "deleted": False,
-    }
-    comments.append(comment)
-    _save_comments(today_file, comments)
+        comment = {
+            "id": uuid.uuid4().hex[:12],
+            "device_id": device_id,
+            "content": content,
+            "nickname": nickname,
+            "reply_to": reply_to,
+            "created_at": now.isoformat(),
+            "deleted": False,
+        }
+        comments.append(comment)
+        _save_comments(today_file, comments)
 
     logger.info(f"[Comment] New comment: {device_id[:8]}... -> {content[:30]}...")
     return {"ok": True, "comment": comment}
@@ -134,29 +156,35 @@ async def delete_comment(comment_id: str, request: Request):
     content_type = request.headers.get("content-type", "")
 
     if "application/json" in content_type:
-        data = await request.json()
-        device_id = data.get("device_id", "").strip()
+        try:
+            data = await request.json()
+        except Exception:
+            raise HTTPException(status_code=422, detail="请求内容格式不正确")
+        if not isinstance(data, dict):
+            raise HTTPException(status_code=422, detail="请求内容格式不正确")
     else:
         form = await request.form()
-        device_id = form.get("device_id", "").strip()
+        data = form
+    device_id = _clean_text(data.get("device_id", ""), 128)
 
     if not device_id:
         raise HTTPException(status_code=403, detail="无法验证身份")
 
     # 查找今天和昨天的文件
     deleted = False
-    for file_path in [_get_today_file(), _get_yesterday_file()]:
-        comments = _load_comments(file_path)
-        for c in comments:
-            if c.get("id") == comment_id:
-                if c.get("device_id") != device_id:
-                    raise HTTPException(status_code=403, detail="只能删除自己的评论")
-                c["deleted"] = True
-                deleted = True
+    with _COMMENTS_LOCK:
+        for file_path in [_get_today_file(), _get_yesterday_file()]:
+            comments = _load_comments(file_path)
+            for c in comments:
+                if c.get("id") == comment_id:
+                    if c.get("device_id") != device_id:
+                        raise HTTPException(status_code=403, detail="只能删除自己的评论")
+                    c["deleted"] = True
+                    deleted = True
+                    break
+            if deleted:
+                _save_comments(file_path, comments)
                 break
-        if deleted:
-            _save_comments(file_path, comments)
-            break
 
     if not deleted:
         raise HTTPException(status_code=404, detail="留言不存在")

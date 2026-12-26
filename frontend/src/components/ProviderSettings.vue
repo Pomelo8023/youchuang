@@ -276,7 +276,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.yc-provider-settings { display: flex; flex-direction: column; gap: 16px; padding-bottom: 76px; }
+.yc-provider-settings { display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
 
 .yc-provider-kind { display: flex; flex-direction: column; gap: 7px; }
 .yc-provider-kind > label { font-size: 13px; font-weight: 500; color: var(--yc-text-secondary); padding-left: 2px; }

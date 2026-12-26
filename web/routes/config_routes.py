@@ -127,7 +127,8 @@ def _validate_gateway_url(raw: str) -> str:
 
 
 @router.get("/api/config/keys")
-async def get_config_keys():
+async def get_config_keys(request: Request):
+    require_local_or_admin(request)
     items = get_api_keys_with_sources()
     return {
         "ok": True,
