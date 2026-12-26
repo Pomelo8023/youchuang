@@ -46,9 +46,7 @@ frontend/
         ├── VoicePickerModal.vue   # 音色选择弹窗
         ├── Toast.vue
         ├── shared/
-        │   ├── VoiceSelector.vue  # 音色选择 chip
-        │   ├── WatermarkToggle.vue # 水印开关
-        │   └── SubtitleConfig.vue # 音频+字幕配置（创意/稿件/数字人/诗词复用）
+        │   └── YCSelect.vue       # 通用下拉选择器
         └── forms/
             ├── SimpleForm.vue     # 简单视频（t2v/i2v/keyframes）+ 简单图片
             ├── CreativeForm.vue   # 创意长视频
