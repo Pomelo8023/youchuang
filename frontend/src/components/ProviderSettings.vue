@@ -2,18 +2,19 @@
   <div class="yc-config-form yc-provider-settings">
     <div class="yc-provider-kind" v-for="kind in kinds" :key="kind.key">
       <label>{{ kind.label }}供应商</label>
-      <div class="yc-provider-options">
+      <div class="yc-provider-options" role="group" :aria-label="`${kind.label}供应商`">
         <button
           v-for="opt in providerOptions"
           :key="opt.id"
           type="button"
-          class="yc-model-chip"
+          class="yc-provider-option"
           :class="{ active: active[kind.key] === opt.id }"
           @click="chooseProvider(kind.key, opt.id)"
         >{{ opt.label }}</button>
       </div>
     </div>
 
+    <p class="yc-provider-hint">聊天、图片、视频可分别选择；付费与自定义网关需先在下方填写配置并保存。</p>
     <p v-if="error" class="yc-provider-msg error">{{ error }}</p>
     <p v-if="notice" class="yc-provider-msg">{{ notice }}</p>
 
@@ -22,15 +23,25 @@
       <button type="button" class="yc-provider-reset" @click="resetToFree">一键切回免费</button>
     </div>
 
-    <template v-for="pid in ['infistar', 'custom']" :key="pid">
-      <div class="yc-provider-block">
-        <div class="yc-provider-block-title">
-          {{ pid === 'infistar' ? 'Infistar 付费模型' : '自定义网关（OpenAI 兼容）' }}
+    <details
+      v-for="pid in ['infistar', 'custom']"
+      :key="pid"
+      class="yc-provider-block"
+      :open="isProviderActive(pid)"
+    >
+      <summary class="yc-provider-block-title">
+        <span class="yc-provider-block-name">{{ pid === 'infistar' ? 'Infistar 付费模型' : '自定义网关（OpenAI 兼容）' }}</span>
+        <span class="yc-provider-block-meta">
           <span class="yc-provider-status" :class="{ on: providers[pid]?.configured }">
             {{ providers[pid]?.configured ? '已配置' : '未配置' }}
           </span>
-        </div>
+          <svg class="yc-provider-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </span>
+      </summary>
 
+      <div class="yc-provider-block-body">
         <div class="yc-config-field">
           <label>Base URL（含 /v1）</label>
           <input
@@ -90,13 +101,13 @@
           <button type="button" class="yc-provider-test" :disabled="busy === pid + '-test'" @click="testProvider(pid)">
             {{ busy === pid + '-test' ? '测试中…' : '测试连接' }}
           </button>
-          <button type="button" class="yc-config-save yc-provider-save" :disabled="busy === pid + '-save'" @click="saveProvider(pid)">
+          <button type="button" class="yc-provider-save" :disabled="busy === pid + '-save'" @click="saveProvider(pid)">
             {{ busy === pid + '-save' ? '保存中…' : '保存并启用' }}
           </button>
         </div>
         <p v-if="testResult[pid]" class="yc-provider-msg" :class="{ error: !testResult[pid].ok }">{{ testResult[pid].detail }}</p>
       </div>
-    </template>
+    </details>
   </div>
 </template>
 
@@ -129,6 +140,10 @@ const error = ref('')
 const notice = ref('')
 
 const paidConfigured = computed(() => Object.values(active).some((v) => v && v !== 'agnes'))
+
+function isProviderActive(pid: string) {
+  return kinds.some((k) => active[k.key] === pid)
+}
 
 function authHeaders(): Record<string, string> {
   const token = localStorage.getItem('yc_token')
@@ -261,17 +276,182 @@ onMounted(load)
 </script>
 
 <style scoped>
-.yc-provider-settings { display: flex; flex-direction: column; gap: 14px; }
-.yc-provider-kind label { display: block; font-size: 13px; color: var(--yc-text-secondary, #666); margin-bottom: 6px; }
-.yc-provider-options { display: flex; flex-wrap: wrap; gap: 8px; }
-.yc-provider-block { border: 1px solid var(--yc-border, #e5e7eb); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.yc-provider-block-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
-.yc-provider-status { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #f3f4f6; color: #6b7280; }
-.yc-provider-status.on { background: #dcfce7; color: #166534; }
-.yc-provider-actions { display: flex; gap: 8px; }
-.yc-provider-test, .yc-provider-reset { border: 1px solid var(--yc-border, #e5e7eb); background: transparent; border-radius: 10px; padding: 9px 12px; font-size: 13px; cursor: pointer; color: var(--yc-text, #111); }
-.yc-provider-save { flex: 1; }
-.yc-provider-tip { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; }
-.yc-provider-msg { font-size: 12px; color: #166534; margin: 0; }
-.yc-provider-msg.error { color: #b91c1c; }
+.yc-provider-settings { display: flex; flex-direction: column; gap: 16px; padding-bottom: 76px; }
+
+.yc-provider-kind { display: flex; flex-direction: column; gap: 7px; }
+.yc-provider-kind > label { font-size: 13px; font-weight: 500; color: var(--yc-text-secondary); padding-left: 2px; }
+.yc-provider-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--yc-surface);
+  border: 1px solid var(--yc-border);
+}
+.yc-provider-option {
+  min-height: 40px;
+  padding: 8px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--yc-text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms var(--yc-ease), color 180ms var(--yc-ease), border-color 180ms var(--yc-ease), box-shadow 180ms var(--yc-ease);
+}
+.yc-provider-option.active {
+  background: var(--yc-card);
+  border-color: color-mix(in srgb, var(--yc-brand) 45%, transparent);
+  color: var(--yc-brand-light);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+[data-theme="light"] .yc-provider-option.active {
+  color: var(--yc-brand);
+  box-shadow: 0 2px 8px rgba(38, 48, 42, 0.08);
+}
+
+.yc-provider-hint { margin: -2px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--yc-text-tertiary); }
+.yc-provider-msg { margin: 0; font-size: 12px; line-height: 1.5; color: var(--yc-brand-light); }
+[data-theme="light"] .yc-provider-msg { color: #2E6B36; }
+.yc-provider-msg.error { color: var(--yc-danger); }
+
+.yc-provider-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(232, 154, 94, 0.10);
+  border: 1px solid rgba(232, 154, 94, 0.28);
+  color: var(--yc-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.yc-provider-reset {
+  align-self: flex-end;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 154, 94, 0.4);
+  background: transparent;
+  color: var(--yc-accent-warm);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.yc-provider-block {
+  border: 1px solid var(--yc-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--yc-card) 78%, transparent);
+  overflow: hidden;
+}
+.yc-provider-block-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.yc-provider-block-title::-webkit-details-marker { display: none; }
+.yc-provider-block-name { font-size: 13.5px; font-weight: 600; color: var(--yc-text-primary); }
+.yc-provider-block-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.yc-provider-status {
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--yc-surface);
+  color: var(--yc-text-tertiary);
+  border: 1px solid var(--yc-border);
+}
+.yc-provider-status.on { background: var(--yc-brand-soft); color: var(--yc-brand-light); border-color: transparent; }
+[data-theme="light"] .yc-provider-status.on { color: var(--yc-brand); }
+.yc-provider-chevron { color: var(--yc-text-tertiary); transition: transform 200ms var(--yc-ease); }
+.yc-provider-block[open] .yc-provider-chevron { transform: rotate(180deg); }
+.yc-provider-block-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--yc-border);
+}
+
+.yc-provider-settings .yc-config-field { display: flex; flex-direction: column; gap: 7px; }
+.yc-provider-settings .yc-config-field label { font-size: 12.5px; font-weight: 500; color: var(--yc-text-secondary); }
+.yc-provider-settings .yc-config-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--yc-input-bg);
+  border: 1px solid var(--yc-border);
+  color: var(--yc-text-primary);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 180ms var(--yc-ease), box-shadow 180ms var(--yc-ease);
+}
+.yc-provider-settings .yc-config-field input::placeholder { color: var(--yc-text-tertiary); }
+.yc-provider-settings .yc-config-field input:focus { border-color: var(--yc-border-hover); box-shadow: var(--yc-ring); }
+
+.yc-model-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.yc-model-chip {
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--yc-border);
+  background: var(--yc-surface);
+  color: var(--yc-text-secondary);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 180ms var(--yc-ease), background-color 180ms var(--yc-ease), color 180ms var(--yc-ease);
+}
+.yc-model-chip.active { background: var(--yc-brand-soft); border-color: var(--yc-brand); color: var(--yc-brand-light); }
+[data-theme="light"] .yc-model-chip.active { color: var(--yc-brand); }
+
+.yc-provider-actions { display: flex; gap: 8px; margin-top: 2px; }
+.yc-provider-test {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--yc-border);
+  background: var(--yc-surface);
+  color: var(--yc-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.yc-provider-save {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--yc-brand);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.yc-provider-test:disabled, .yc-provider-save:disabled, .yc-provider-reset:disabled { opacity: 0.55; cursor: default; }
+
+@media (max-width: 360px) {
+  .yc-provider-option { font-size: 11.5px; }
+}
 </style>

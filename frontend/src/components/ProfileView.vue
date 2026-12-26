@@ -1565,45 +1565,29 @@ onMounted(() => {
   padding-left: 4px;
 }
 
-.yc-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.yc-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
 .yc-profile-setting-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 11px 14px;
   background: color-mix(in srgb, var(--yc-card) 90%, transparent);
   border: 1px solid var(--yc-border);
-  border-radius: 16px;
+  border-radius: 14px;
   cursor: pointer;
-  min-height: 64px;
+  min-height: 60px;
   transition: border-color 200ms var(--yc-ease), background-color 200ms var(--yc-ease), transform 200ms var(--yc-ease-out), box-shadow 200ms var(--yc-ease);
 }
 .yc-profile-setting-card:hover {
   border-color: var(--yc-border-hover);
   background: var(--yc-card-hover);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: var(--yc-shadow-1);
 }
 
-.yc-profile-grid .yc-profile-setting-card {
-  position: relative;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 16px;
-  min-height: 108px;
-}
-.yc-profile-grid .yc-profile-setting-arrow {
-  position: absolute;
-  top: 14px;
-  right: 12px;
-}
-.yc-profile-grid .yc-switch {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
+.yc-profile-grid .yc-profile-setting-arrow { margin-left: auto; }
+.yc-profile-grid .yc-switch { margin-left: auto; }
 
 .yc-profile-lang-arrow {
   margin-left: auto;
@@ -1612,12 +1596,12 @@ onMounted(() => {
 }
 
 .yc-profile-setting-icon {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 11px;
+  border-radius: 10px;
   background: rgba(122, 155, 122, 0.1);
   color: var(--yc-brand);
   flex-shrink: 0;
@@ -1637,6 +1621,9 @@ onMounted(() => {
   font-size: 12px;
   color: var(--yc-text-tertiary);
   line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .yc-profile-setting-arrow { color: var(--yc-text-tertiary); flex-shrink: 0; }
 
