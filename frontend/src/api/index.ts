@@ -1,7 +1,7 @@
 // 统一 API 封装：与后端端点一一对应
 
 // APK版本使用远程后端，网站版本使用相对路径
-const isAPK = typeof window !== 'undefined' && (window.location.protocol === 'file:' || window.location.hostname === 'localhost' && window.location.port === '')
+export const isAPK = typeof window !== 'undefined' && (window.location.protocol === 'file:' || window.location.hostname === 'localhost' && window.location.port === '')
 // APK 默认连接本机后端；真机部署请在控制台执行 localStorage.setItem('yc_api_origin', 'https://你的服务器域名') 后刷新
 const DEFAULT_LOCAL_ORIGIN = 'http://127.0.0.1:8765'
 const APK_ORIGIN = typeof localStorage !== 'undefined' ? (localStorage.getItem('yc_api_origin') || DEFAULT_LOCAL_ORIGIN) : DEFAULT_LOCAL_ORIGIN
