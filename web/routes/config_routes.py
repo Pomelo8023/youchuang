@@ -23,6 +23,7 @@ from core.config import (
     get_active_workspace,
     get_base_urls,
     get_youchuang_domain,
+    get_active_key_snapshot,
     get_api_key,
     get_api_key_entries,
     get_api_key_source,
@@ -145,12 +146,8 @@ def _public_key_entry(it: dict) -> dict:
 async def get_config_keys(request: Request):
     require_local_or_admin(request)
     items = get_api_key_entries()
-    from core.config import get_video_api_key, get_image_api_key
-    active = {
-        "chat": _mask_key(get_api_key()) if get_api_key() else "",
-        "image": _mask_key(get_image_api_key()) if get_image_api_key() else "",
-        "video": _mask_key(get_video_api_key()) if get_video_api_key() else "",
-    }
+    snap = get_active_key_snapshot()
+    active = {k: (_mask_key(v) if v else "") for k, v in snap.items()}
     return {
         "ok": True,
         "key_count": len(items),

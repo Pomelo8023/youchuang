@@ -365,7 +365,7 @@ def update_api_key_entry(old_key: str, new_key: str = "", key_type: str = "") ->
         non_provider_found = bool(found_types or shared or single)
         # 只有在用户显式指定类型、或该 Key 原先就在普通池中时才重新归类；
         # 纯供应商 Key 留空类型时只改值，不额外塞进通用池。
-        if kt == "all" or (kt == "" and shared):
+        if kt == "all" or (kt == "" and (shared or single)):
             arr = list(config.get("api_keys") or [])
             if target_key not in arr:
                 arr.append(target_key)
@@ -468,6 +468,18 @@ def get_image_api_key() -> str:
         return preferred
     pool = get_key_pool_for_type("image")
     return pool[0] if pool else ""
+
+
+def get_active_key_snapshot() -> dict:
+    """返回聊天/图片/视频当前优先使用的 Key（只读，不推进轮换计数）。"""
+    def first_of(kind: str) -> str:
+        pool = _raw_key_pool_for_type(kind)
+        return pool[0]["key"] if pool else ""
+
+    chat = first_of("chat") or first_of("video") or first_of("image")
+    image = first_of("image") or chat
+    video = first_of("video") or chat
+    return {"chat": chat, "image": image, "video": video}
 
 
 def get_api_keys() -> list:

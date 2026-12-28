@@ -131,6 +131,7 @@ const editorOpen = ref(false)
 const editingId = ref('')
 const editingMask = ref('')
 const editingProvider = ref('')
+const initialType = ref<'chat' | 'image' | 'video' | 'all'>('chat')
 const formType = ref<'chat' | 'image' | 'video' | 'all'>('chat')
 const formKey = ref('')
 const showKey = ref(false)
@@ -147,13 +148,18 @@ const typeOptions = [
 function normalizeType(item: any): 'chat' | 'image' | 'video' | 'all' {
   const types: string[] = item?.types || []
   if (item?.origin === 'provider') return 'all'
-  if (types.includes('all') || types.length >= 3) return 'all'
+  if (types.includes('all') || types.length >= 2) return 'all'
   const t = types[0] || item?.type || 'chat'
   return (['chat', 'image', 'video', 'all'].includes(t) ? t : 'chat') as any
 }
 
 function typeLabel(item: any): string {
   if (item?.origin === 'provider') return '供应商'
+  const types: string[] = item?.types || []
+  if (types.includes('all') || types.length >= 3) return '通用'
+  if (types.length > 1) {
+    return types.map((t) => typeOptions.find((o) => o.value === t)?.label || t).join(' / ')
+  }
   const t = normalizeType(item)
   return typeOptions.find((o) => o.value === t)?.label || '通用'
 }
@@ -201,6 +207,7 @@ function openAdd() {
   editingMask.value = ''
   editingProvider.value = ''
   formType.value = 'chat'
+  initialType.value = 'chat'
   resetForm()
   editorOpen.value = true
 }
@@ -211,6 +218,7 @@ function openEdit(item: any) {
   editingMask.value = item.mask
   editingProvider.value = item.origin === 'provider' ? (item.provider || '') : ''
   formType.value = normalizeType(item)
+  initialType.value = formType.value
   resetForm()
   editorOpen.value = true
 }
@@ -235,7 +243,7 @@ async function submit() {
   try {
     let r: any
     if (editingId.value) {
-      const typeToSend = editingProvider.value ? '' : formType.value
+      const typeToSend = editingProvider.value || formType.value === initialType.value ? '' : formType.value
       r = await api.updateKeyPoolKey(editingId.value, typeToSend, raw)
     } else {
       r = await api.addKeyPoolKey(formType.value, raw)
@@ -370,7 +378,7 @@ watch(() => props.open, (v) => {
 .yc-key-row-sub { margin-top: 5px; font-size: 11px; color: var(--yc-text-secondary); }
 .yc-key-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .yc-key-action {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: 10px;
   border: 1px solid var(--yc-border);
