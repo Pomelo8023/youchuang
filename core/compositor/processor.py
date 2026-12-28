@@ -7,6 +7,7 @@ import asyncio
 import logging
 import os
 
+from core.compositor.ffmpeg_tool import resolve_binary, video_codec, video_quality_args
 from core.compositor.moviepy_utils import write_video_isolated
 
 logger = logging.getLogger(__name__)
@@ -23,10 +24,10 @@ class VideoProcessor:
 
         import subprocess
         subprocess.run([
-            "ffmpeg", "-y", "-i", input_path,
+            resolve_binary("ffmpeg") or "ffmpeg", "-y", "-i", input_path,
             "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                     f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2",
-            "-c:v", "libx264", "-preset", "fast",
+            "-c:v", video_codec(), *video_quality_args(),
             output_path,
         ], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=120)
 
@@ -90,10 +91,10 @@ class VideoProcessor:
         # 注意：勿再用 -t {freeze_duration}，那会把整个输出截断成只剩冻结段。
         try:
             subprocess.run([
-                "ffmpeg", "-y",
+                resolve_binary("ffmpeg") or "ffmpeg", "-y",
                 "-i", video_path,
                 "-vf", f"tpad=stop_mode=clone:stop_duration={freeze_duration}",
-                "-c:v", "libx264", "-preset", "fast",
+                "-c:v", video_codec(), *video_quality_args(),
                 "-c:a", "aac",
                 output_path,
             ], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=120)

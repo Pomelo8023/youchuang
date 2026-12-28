@@ -32,6 +32,16 @@ def write_video_isolated(clip, output_path: str, **kwargs):
             pass
         kwargs["temp_audiofile"] = temp_audio
     kwargs.setdefault("remove_temp", True)
+    # 移动端回退到 mpeg4 时 moviepy 不会给画质参数，默认码率只有 200k 左右，画面会糊。
+    # 仅在非 libx264 编码器且调用方未显式指定 ffmpeg_params 时补齐（桌面 libx264 路径不变）。
+    if not kwargs.get("ffmpeg_params"):
+        codec = kwargs.get("codec")
+        if codec and codec != "libx264":
+            try:
+                from core.compositor.ffmpeg_tool import video_quality_args
+                kwargs["ffmpeg_params"] = video_quality_args()
+            except Exception:
+                pass
     if kwargs.get("logger", "bar") == "bar" or kwargs.get("logger") == "bar":
         kwargs["logger"] = None
 

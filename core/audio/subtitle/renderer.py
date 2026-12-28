@@ -8,6 +8,7 @@ import re as _re
 from moviepy import CompositeVideoClip, VideoFileClip
 from moviepy.video.tools.subtitles import SubtitlesClip
 
+from core.compositor.ffmpeg_tool import video_codec
 from core.compositor.moviepy_utils import write_video_isolated
 
 from models.task import SubtitleStyle
@@ -197,7 +198,7 @@ class SubtitleRenderMixin:
             write_video_isolated(
                 final,
                 output_path,
-                codec="libx264",
+                codec=video_codec(),
                 audio_codec="aac",
                 audio_bitrate="192k",
                 audio_fps=44100,

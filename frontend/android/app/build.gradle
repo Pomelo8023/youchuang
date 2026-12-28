@@ -1,25 +1,91 @@
 apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
+
+def repoRoot = rootProject.projectDir.parentFile.parentFile
+def mobilePythonDir = file("$buildDir/generated/mobile_python")
+
+tasks.register("prepareMobilePython", Sync) {
+    from(repoRoot) {
+        include "server.py"
+        include "core/**/*.py"
+        include "web/**/*.py"
+        include "models/**/*.py"
+        include "utils/**/*.py"
+        include "resource/fonts/**"
+        exclude "**/__pycache__/**"
+        exclude "**/*.pyc"
+    }
+    into mobilePythonDir
+}
+tasks.named("preBuild").configure { dependsOn("prepareMobilePython") }
+tasks.configureEach { t ->
+    if (t.name.endsWith("PythonSources")) {
+        t.dependsOn("prepareMobilePython")
+    }
+}
 
 android {
     namespace = "cn.xioyun.youchuang"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "cn.xioyun.youchuang"
-        minSdkVersion rootProject.ext.minSdkVersion
+        minSdkVersion 28
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters "arm64-v8a"
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt2/Aapt2Assets.cpp?61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    sourceSets {
+        main {
+            python {
+                srcDirs = ["src/main/python", mobilePythonDir.absolutePath]
+            }
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        buildPython(System.getenv("YC_BUILD_PYTHON") ?: "python3.12")
+        pip {
+            options("--find-links", rootProject.file("wheels").absolutePath)
+            install("fastapi==0.110.0")
+            install("pydantic==1.10.24")
+            install("uvicorn==0.29.0")
+            install("websockets==12.0")
+            install("requests==2.31.0")
+            install("PyYAML==6.0.3")
+            install("moviepy==2.2.1")
+            install("imageio==2.39.0")
+            install("imageio-ffmpeg==0.6.0")
+            install("numpy==1.26.2")
+            install("Pillow==11.0.0")
+            install("tenacity==8.2.3")
+            install("python-multipart==0.0.9")
+            install("edge-tts==6.1.12")
+            install("json-repair==0.25.0")
+            install("python-dotenv==1.0.1")
+            install("aiohttp==3.10.10")
         }
     }
 }

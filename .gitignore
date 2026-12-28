@@ -31,6 +31,7 @@ frontend/dist/
 # Android / IDE
 frontend/android/.gradle/
 frontend/android/local.properties
+static-mobile/
 frontend/android/**/build/
 .idea/
 .vscode/

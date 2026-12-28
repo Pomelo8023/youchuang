@@ -11,7 +11,7 @@ from typing import List, Optional
 import srt as srt_lib
 from moviepy import VideoFileClip, concatenate_videoclips
 
-from core.compositor.ffmpeg_tool import resolve_binary
+from core.compositor.ffmpeg_tool import resolve_binary, video_codec
 from core.compositor.moviepy_utils import write_video_isolated
 from models.task import SubtitleStyle
 
@@ -116,7 +116,7 @@ class ConcatMixin:
             write_video_isolated(
                 final,
                 output_path,
-                codec="libx264",
+                codec=video_codec(),
                 audio_codec=_AUDIO_CODEC,
                 audio_bitrate=_AUDIO_BITRATE,
                 audio_fps=_AUDIO_FPS,

@@ -8,6 +8,7 @@ import os
 import time
 from contextlib import asynccontextmanager
 
+from core import pydantic_compat  # noqa: F401
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -306,7 +307,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="柚创",
     description="有温度的 AI 视频创作伙伴",
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
 )
 
@@ -394,7 +395,7 @@ async def health_check():
         "ok": True,
         "status": "ok",
         "timestamp": time.time(),
-        "version": "1.1.0",
+        "version": "1.2.0",
         "service": "柚创 AI 视频生成器"
     }
 

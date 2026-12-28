@@ -11,6 +11,7 @@ import uuid
 
 _CONFIG_LOCK = threading.RLock()
 
+from core import pydantic_compat  # noqa: F401
 from models.task import AudioConfig, SubtitleConfig, SubtitleStyle
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,10 @@ logger = logging.getLogger(__name__)
 _SOURCE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # PyInstaller 打包后：只读内置资源（static/resource/web prompts）在 sys._MEIPASS（即 _internal）下；
 # 可写的配置/工作产物/日志必须放在 exe 同级目录，避免写进模块目录或临时目录。
-APP_ROOT_DIR = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else _SOURCE_ROOT
+_MOBILE_DATA_DIR = os.environ.get("YOUCHUANG_DATA_DIR", "").strip()
+APP_ROOT_DIR = _MOBILE_DATA_DIR or (
+    os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else _SOURCE_ROOT
+)
 _PROJECT_ROOT_DIR = APP_ROOT_DIR
 
 # 配置目录：优先沿用旧品牌 .agnes_config（服务器/旧版本遗留），否则使用 .youchuang_config

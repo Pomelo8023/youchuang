@@ -2,17 +2,19 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const mobile = mode === 'mobile'
+  return {
   plugins: [vue()],
-  base: '/static/',
+  base: mobile ? './' : '/static/',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   build: {
-    outDir: '../static',
-    emptyOutDir: false,
+    outDir: mobile ? '../static-mobile' : '../static',
+    emptyOutDir: mobile,
     assetsDir: 'assets',
     sourcemap: false,
     rollupOptions: {
@@ -39,4 +41,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })

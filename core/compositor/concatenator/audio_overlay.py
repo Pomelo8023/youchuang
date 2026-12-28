@@ -15,7 +15,7 @@ from typing import List, Optional, Tuple
 import srt as srt_lib
 from moviepy import AudioFileClip, CompositeVideoClip, VideoFileClip
 
-from core.compositor.ffmpeg_tool import resolve_binary
+from core.compositor.ffmpeg_tool import resolve_binary, video_codec, video_quality_args
 from core.compositor.moviepy_utils import write_video_isolated
 from models.task import SubtitleStyle
 
@@ -144,8 +144,8 @@ class AudioOverlayMixin:
                 [resolve_binary("ffmpeg"), "-y",
                  "-i", silent_path,
                  "-vf", f"tpad=stop_mode=clone:stop_duration={pad_dur:.2f}",
-                 "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                 "-preset", "fast",
+                 "-c:v", video_codec(), "-pix_fmt", "yuv420p",
+                 *video_quality_args(),
                  extend_path],
                 desc=f"extend video by {pad_dur:.1f}s (freeze last frame)",
             )
@@ -213,7 +213,7 @@ class AudioOverlayMixin:
                         final = CompositeVideoClip([video_with_audio, *subs_clips])
                         write_video_isolated(final,
                             output_path,
-                            codec="libx264",
+                            codec=video_codec(),
                             audio_codec=_AUDIO_CODEC,
                             audio_bitrate=_AUDIO_BITRATE,
                             audio_fps=_AUDIO_FPS,
@@ -224,7 +224,7 @@ class AudioOverlayMixin:
                     else:
                         write_video_isolated(video_with_audio,
                             output_path,
-                            codec="libx264",
+                            codec=video_codec(),
                             audio_codec=_AUDIO_CODEC,
                             audio_bitrate=_AUDIO_BITRATE,
                             audio_fps=_AUDIO_FPS,
@@ -237,7 +237,7 @@ class AudioOverlayMixin:
                     )
                     write_video_isolated(video_with_audio,
                         output_path,
-                        codec="libx264",
+                        codec=video_codec(),
                         audio_codec=_AUDIO_CODEC,
                         audio_bitrate=_AUDIO_BITRATE,
                         audio_fps=_AUDIO_FPS,
@@ -247,7 +247,7 @@ class AudioOverlayMixin:
             else:
                 write_video_isolated(video_with_audio,
                     output_path,
-                    codec="libx264",
+                    codec=video_codec(),
                     audio_codec=_AUDIO_CODEC,
                     audio_bitrate=_AUDIO_BITRATE,
                     audio_fps=_AUDIO_FPS,
@@ -379,7 +379,7 @@ class AudioOverlayMixin:
                         "-i", concat_path,
                         "-filter_complex", v_chain,
                         "-map", "[v]", "-map", "0:a?",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast",
+                        "-c:v", video_codec(), "-pix_fmt", "yuv420p", *video_quality_args(),
                         *audio_args,
                         output_path,
                     ]
@@ -489,7 +489,7 @@ class AudioOverlayMixin:
             "-filter_complex",
             f"{v_chain};[1:a]apad=whole_dur={final_dur:.2f},volume=1.5[a]",
             "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast",
+            "-c:v", video_codec(), "-pix_fmt", "yuv420p", *video_quality_args(),
             "-c:a", _AUDIO_CODEC, "-b:a", _AUDIO_BITRATE,
             "-t", f"{final_dur:.2f}",
             output_path,
@@ -1105,8 +1105,8 @@ class AudioOverlayMixin:
                  "-filter_complex",
                  f"[0:v]trim=duration={needed}[v]",
                  "-map", "[v]",
-                 "-c:v", "libx264",
-                 "-preset", "fast",
+                 "-c:v", video_codec(),
+                 *video_quality_args(),
                  "-t", str(needed),
                  looped_path],
                 stdin=subprocess.DEVNULL,
@@ -1142,7 +1142,7 @@ class AudioOverlayMixin:
                     final = CompositeVideoClip([video_with_audio, *subs_clips])
                     write_video_isolated(final,
                         output_path,
-                        codec="libx264",
+                        codec=video_codec(),
                         audio_codec=_AUDIO_CODEC,
                         audio_bitrate=_AUDIO_BITRATE,
                         audio_fps=_AUDIO_FPS,
@@ -1153,7 +1153,7 @@ class AudioOverlayMixin:
                 else:
                     write_video_isolated(video_with_audio,
                         output_path,
-                        codec="libx264",
+                        codec=video_codec(),
                         audio_codec=_AUDIO_CODEC,
                         audio_bitrate=_AUDIO_BITRATE,
                         audio_fps=_AUDIO_FPS,
@@ -1163,7 +1163,7 @@ class AudioOverlayMixin:
             else:
                 write_video_isolated(video_with_audio,
                     output_path,
-                    codec="libx264",
+                    codec=video_codec(),
                     audio_codec=_AUDIO_CODEC,
                     audio_bitrate=_AUDIO_BITRATE,
                     audio_fps=_AUDIO_FPS,

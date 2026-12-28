@@ -14,6 +14,7 @@ import uuid
 from enum import Enum
 from typing import List, Literal, Optional, Tuple, Union
 
+from core import pydantic_compat  # noqa: F401
 from pydantic import BaseModel, Field, field_validator
 
 

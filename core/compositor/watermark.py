@@ -10,6 +10,7 @@ import re
 import subprocess
 import tempfile
 
+from core.compositor.ffmpeg_tool import resolve_binary, video_codec, video_quality_args
 from core.config import resolve_font_path
 
 logger = logging.getLogger(__name__)
@@ -169,13 +170,13 @@ def add_watermark(
         pos_y = getattr(_render_watermark_png, '_wm_pos_y', 0)
 
         cmd = [
-            "ffmpeg", "-y",
+            resolve_binary("ffmpeg") or "ffmpeg", "-y",
             "-i", input_path,
             "-i", wm_png_path,
             "-filter_complex", f"[0:v][1:v]overlay={pos_x}:{pos_y}[v]",
             "-map", "[v]",
             "-map", "0:a?",
-            "-c:v", "libx264", "-crf", "18", "-preset", "fast",
+            "-c:v", video_codec(), *video_quality_args(crf="18", preset="fast"),
             "-c:a", "copy",
             output_path,
         ]

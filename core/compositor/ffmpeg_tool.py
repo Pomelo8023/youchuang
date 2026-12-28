@@ -45,6 +45,18 @@ def resolve_binary(name: str) -> "str | None":
     return path
 
 
+def video_codec() -> str:
+    """输出视频编码器：默认 libx264，移动端可通过 YOUCHUANG_VIDEO_CODEC=mpeg4 降级。"""
+    return (os.environ.get("YOUCHUANG_VIDEO_CODEC") or "libx264").strip() or "libx264"
+
+
+def video_quality_args(crf: str = "18", preset: str = "fast") -> list[str]:
+    """返回与当前编码器匹配的画质参数（x264 用 preset/crf，mpeg4 用 q:v）。"""
+    if video_codec() == "libx264":
+        return ["-preset", preset, "-crf", str(crf)]
+    return ["-q:v", "4"]
+
+
 def resolve_ffmpeg() -> "str | None":
     """便捷：解析 ffmpeg。"""
     return resolve_binary("ffmpeg")

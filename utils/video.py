@@ -8,6 +8,8 @@ import requests
 from tenacity import retry, stop_after_attempt, wait_fixed
 
 from core.compositor.ffmpeg_tool import (
+    video_codec,
+    video_quality_args,
     has_audio_stream,
     probe_duration,
     probe_video_dimensions,
@@ -81,7 +83,7 @@ def normalize_external_video(
     cmd = [
         ffmpeg, "-y", "-i", src,
         "-vf", vf, "-r", str(fps),
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "fast",
+        "-c:v", video_codec(), "-pix_fmt", "yuv420p", *video_quality_args(),
     ]
     if has_audio_stream(src):
         cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2"]

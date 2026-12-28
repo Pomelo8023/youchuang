@@ -3,7 +3,7 @@ import { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'cn.xioyun.youchuang',
   appName: '柚创',
-  webDir: '../static',
+  webDir: '../static-mobile',
   bundledWebRuntime: false,
   server: {
     androidScheme: 'https',
