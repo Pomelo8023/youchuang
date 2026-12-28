@@ -24,6 +24,7 @@ from core.config import (
     get_base_urls,
     get_youchuang_domain,
     get_api_key,
+    get_api_key_entries,
     get_api_key_source,
     get_api_keys,
     get_api_keys_source,
@@ -36,6 +37,8 @@ from core.config import (
     set_youchuang_domain,
     set_api_key,
     set_api_keys,
+    update_api_key_entry,
+    add_api_keys,
     set_base_urls,
     set_selected_models,
     set_watermark_config,
@@ -126,18 +129,34 @@ def _validate_gateway_url(raw: str) -> str:
     return url
 
 
+def _public_key_entry(it: dict) -> dict:
+    return {
+        "id": _key_id(it["key"]),
+        "mask": _mask_key(it["key"]),
+        "source": it.get("source", "config"),
+        "types": it.get("types", ["all"]),
+        "type": (it.get("types") or ["all"])[0],
+        "origin": it.get("origin", "user_keys"),
+        "provider": it.get("provider", ""),
+    }
+
+
 @router.get("/api/config/keys")
 async def get_config_keys(request: Request):
     require_local_or_admin(request)
-    items = get_api_keys_with_sources()
+    items = get_api_key_entries()
+    from core.config import get_video_api_key, get_image_api_key
+    active = {
+        "chat": _mask_key(get_api_key()) if get_api_key() else "",
+        "image": _mask_key(get_image_api_key()) if get_image_api_key() else "",
+        "video": _mask_key(get_video_api_key()) if get_video_api_key() else "",
+    }
     return {
         "ok": True,
         "key_count": len(items),
         "source": get_api_keys_source(),
-        "keys": [
-            {"id": _key_id(it["key"]), "mask": _mask_key(it["key"]), "source": it["source"]}
-            for it in items
-        ],
+        "active": active,
+        "keys": [_public_key_entry(it) for it in items],
     }
 
 
@@ -312,73 +331,134 @@ async def save_custom_base_url(request: Request):
     return {"ok": True, "base_urls": urls}
 
 
+def _split_key_values(raw) -> list:
+    if isinstance(raw, (list, tuple)):
+        parts = [str(x).strip() for x in raw]
+    else:
+        text = str(raw or "").strip()
+        if not text:
+            parts = []
+        else:
+            try:
+                import json as _json
+                parsed = _json.loads(text)
+                if isinstance(parsed, list):
+                    parts = [str(x).strip() for x in parsed]
+                else:
+                    parts = [str(parsed).strip()]
+            except Exception:
+                parts = [x.strip() for x in re.split(r"[\s,，;；]+", text)]
+    return [x for x in parts if x]
+
+
+async def _read_key_payload(request: Request) -> dict:
+    content_type = request.headers.get("content-type", "")
+    if "application/json" in content_type:
+        try:
+            return await request.json()
+        except Exception:
+            return {}
+    try:
+        form = await request.form()
+        return {k: v for k, v in form.items()}
+    except Exception:
+        return {}
+
+
+@router.post("/api/config/key-pool")
+async def add_key_pool_entry(request: Request):
+    """向密钥池添加一把或多把 Key（聊天 / 图片 / 视频 / 通用），不做在线校验。"""
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    data = await _read_key_payload(request)
+    key_type = str(data.get("type") or "").strip().lower()
+    if key_type == "text":
+        key_type = "chat"
+    if key_type not in ("chat", "image", "video", "all"):
+        raise HTTPException(status_code=422, detail="type 必须为 chat / image / video / all")
+    keys = _split_key_values(data.get("keys", data.get("key", "")))
+    keys = [k for k in keys if k]
+    if not keys:
+        raise HTTPException(status_code=422, detail="请输入至少一个 API Key")
+    if any(len(k) > 256 for k in keys):
+        raise HTTPException(status_code=422, detail="Key 长度不合法")
+
+    from core.config import add_user_key
+    added = 0
+    if key_type == "all":
+        added = add_api_keys(keys)
+    else:
+        for k in keys:
+            if add_user_key(key_type, k):
+                added += 1
+    reset_key_ring()
+    reset_rate_limiter()
+    return {
+        "ok": True,
+        "added": added,
+        "key_count": len(get_api_keys()),
+        "source": get_api_keys_source(),
+    }
+
+
+@router.patch("/api/config/key-pool")
+async def update_key_pool_entry(request: Request):
+    """编辑密钥池中的一条 Key：替换明文，或将其改到其他类型。"""
+    from web.security import require_local_or_admin
+    require_local_or_admin(request)
+    data = await _read_key_payload(request)
+    entry_id = str(data.get("id") or "").strip()
+    new_key = str(data.get("key") or "").strip()
+    key_type = str(data.get("type") or "").strip().lower()
+    if key_type == "text":
+        key_type = "chat"
+    if not entry_id:
+        raise HTTPException(status_code=400, detail="Key 标识缺失")
+    if key_type and key_type not in ("chat", "image", "video", "all"):
+        raise HTTPException(status_code=422, detail="type 必须为 chat / image / video / all")
+    if new_key and len(new_key) > 256:
+        raise HTTPException(status_code=422, detail="Key 长度不合法")
+
+    match = next((it for it in get_api_key_entries() if _key_id(it["key"]) == entry_id), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="Key 不存在")
+    if match.get("source") == "env":
+        raise HTTPException(status_code=400, detail="该 Key 来自环境变量，无法在界面编辑")
+
+    changed, err = update_api_key_entry(match["key"], new_key, key_type)
+    if not changed:
+        msg = {"not_found": "Key 不存在", "invalid_type": "类型无效"}.get(err, "保存失败")
+        raise HTTPException(status_code=400 if err != "not_found" else 404, detail=msg)
+    reset_key_ring()
+    reset_rate_limiter()
+    return {
+        "ok": True,
+        "key_count": len(get_api_keys()),
+        "source": get_api_keys_source(),
+    }
+
+
 @router.post("/api/config/user-key")
 async def add_user_key_endpoint(request: Request):
-    """添加用户 Key 到密钥池（先验证 Key 有效性）。"""
+    """添加用户 Key 到密钥池（本地直接保存，不因网络校验失败而丢 Key）。"""
     from web.security import client_ip, require_rate_limit
     require_rate_limit("add_user_key", client_ip(request), 20, 3600, "添加 Key 过于频繁，请稍后再试")
-    content_type = request.headers.get("content-type", "")
-
-    if "application/json" in content_type:
-        data = await request.json()
-        key_type = data.get("type", "").strip()
-        key = data.get("key", "").strip()
-    else:
-        form = await request.form()
-        key_type = form.get("type", "").strip()
-        key = form.get("key", "").strip()
+    data = await _read_key_payload(request)
+    key_type = str(data.get("type") or "").strip().lower()
+    key = str(data.get("key") or "").strip()
 
     if key_type not in ("chat", "image", "video"):
         raise HTTPException(status_code=422, detail="type 必须为 chat / image / video")
     if not key or len(key) > 256:
         raise HTTPException(status_code=422, detail="key 长度不合法")
 
-    # ── 验证 Key 是否有效 ──
-    # Agnes 官方 Key：用 chat/completions 校验；第三方网关（如 Infistar）用各自 base_url 的
-    # GET /models 校验，避免拿 Agnes 端点误判外部网关 Key 无效。
-    from core.config import get_youchuang_base_url
-    from core.api.http_session import http_get, http_post
-
-    try:
-        base = get_youchuang_base_url(key_type)
-        if "agnes-ai" in base:
-            test_url = f"{base}/chat/completions"
-            test_payload = {
-                "model": "agnes-3.0-flash",
-                "messages": [{"role": "user", "content": "hi"}],
-                "max_tokens": 1,
-            }
-            resp = await asyncio.to_thread(
-                http_post,
-                test_url,
-                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                json=test_payload,
-                timeout=10,
-            )
-            if resp.status_code in (401, 403):
-                return {"ok": False, "detail": "Key 无效，请检查后重试"}
-            if resp.status_code != 200:
-                return {"ok": False, "detail": f"接口返回 HTTP {resp.status_code}，Key 暂不可用"}
-        else:
-            resp = await asyncio.to_thread(
-                http_get,
-                f"{base.rstrip('/')}/models",
-                headers={"Authorization": f"Bearer {key}"},
-                timeout=10,
-            )
-            if resp.status_code in (401, 403):
-                return {"ok": False, "detail": "Key 无效或没有权限，请检查后重试"}
-            if resp.status_code != 200:
-                return {"ok": False, "detail": f"网关返回 HTTP {resp.status_code}，Key 未通过验证"}
-    except Exception:
-        return {"ok": False, "detail": "Key 验证失败，请检查网络"}
-
-    # ── 验证通过才加入池子，并记录该验证设备可用于解锁额度（防他人冒用池里 Key 解锁） ──
     from core.config import add_user_key
     from core.usage import mark_key_verified
     added = add_user_key(key_type, key)
     mark_key_verified(request.headers.get("x-device-id", ""))
-    return {"ok": True, "added": added}
+    reset_key_ring()
+    reset_rate_limiter()
+    return {"ok": True, "added": added, "key_count": len(get_api_keys()), "source": get_api_keys_source()}
 
 
 # ═══════════════════════════════════════════════════

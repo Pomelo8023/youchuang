@@ -14,7 +14,7 @@ const { trackEvent } = useGa()
 const apiKeyStatus = ref<'none' | 'configured' | 'env'>('none')
 const keyCount = ref(0)
 const keySource = ref('')
-const keyList = ref<{ id: string; mask: string; source: string }[]>([])
+const keyList = ref<{ id: string; mask: string; source: string; types?: string[]; origin?: string; provider?: string }[]>([])
 
 function isApiKeyConfigured() {
   return apiKeyStatus.value !== 'none'

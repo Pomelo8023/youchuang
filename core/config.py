@@ -194,17 +194,63 @@ def _get_official_keys() -> dict:
     }
 
 
-def get_key_pool_for_type(key_type: str) -> list:
+KEY_POOL_TYPES = ("chat", "image", "video")
+KEY_TYPE_ALIASES = {"chat": "chat", "text": "chat", "image": "image", "video": "video", "all": "all"}
+
+
+def _kind_for_key_type(key_type: str) -> str:
+    return "text" if key_type == "chat" else key_type
+
+
+def _provider_key_for_kind(kind: str) -> tuple:
+    """返回当前 kind 生效供应商的 (api_key, provider_id)。"""
+    try:
+        pid = get_kind_provider(kind)
+        return (_provider_settings_raw(pid).get("api_key") or "", pid)
+    except Exception:
+        return ("", "")
+
+
+def _raw_key_pool_for_type(key_type: str) -> list:
+    """按优先级返回某种密钥类型的原始池（不轮转），每项 {key, origin, provider}。
+
+    顺序：当前供应商 Key（Agnes/Infistar/自定义）→ 分类型 user_keys → 通用 api_keys
+    → 旧版单 Key api_key → 环境变量/官方兜底。轮转只在 get_key_pool_for_type 中进行。
+    """
     config = load_config()
     official_keys = _get_official_keys()
-    # 个人 Key 优先（验证后添加的 user_keys + Key 池管理的 api_keys + 单 Key 配置），官方公共 Key 兜底
-    user_keys = list(config.get("user_keys", {}).get(key_type, []) or [])
-    user_keys.extend(config.get("api_keys", []) or [])
+    entries = []
+    seen = set()
+
+    def add(key, origin, provider=""):
+        k = str(key or "").strip()
+        if not k or k in seen:
+            return
+        seen.add(k)
+        entries.append({"key": k, "origin": origin, "provider": provider})
+
+    pkey, pid = _provider_key_for_kind(_kind_for_key_type(key_type))
+    if pkey:
+        add(pkey, "provider", pid)
+
+    user_keys = config.get("user_keys", {}) or {}
+    for k in (user_keys.get(key_type) or []):
+        add(k, "user_keys")
+    if key_type == "chat":
+        # 兼容旧配置把聊天 Key 存在 text 键下的情况
+        for k in (user_keys.get("text") or []):
+            add(k, "user_keys")
+    for k in (config.get("api_keys") or []):
+        add(k, "api_keys")
     if config.get("api_key"):
-        user_keys.append(config["api_key"])
-    pool = _dedup([k for k in user_keys if k])
-    if official_keys.get(key_type) and official_keys[key_type] not in pool:
-        pool.append(official_keys[key_type])
+        add(config["api_key"], "api_key")
+    if official_keys.get(key_type):
+        add(official_keys[key_type], "env")
+    return entries
+
+
+def get_key_pool_for_type(key_type: str) -> list:
+    pool = [e["key"] for e in _raw_key_pool_for_type(key_type)]
     if pool:
         idx = _key_rotation_index.get(key_type, 0) % len(pool)
         _key_rotation_index[key_type] = idx + 1
@@ -217,10 +263,11 @@ def add_user_key(key_type: str, key: str) -> bool:
     if not key or not key.strip():
         return False
     key = key.strip()
+    key_type = KEY_TYPE_ALIASES.get(key_type, key_type)
     with _CONFIG_LOCK:
         config = load_config()
-        user_keys = config.get("user_keys", {})
-        type_keys = user_keys.get(key_type, [])
+        user_keys = config.get("user_keys", {}) or {}
+        type_keys = list(user_keys.get(key_type, []) or [])
         if key not in type_keys:
             type_keys.append(key)
             user_keys[key_type] = type_keys
@@ -228,6 +275,26 @@ def add_user_key(key_type: str, key: str) -> bool:
             save_config(config)
             return True
     return False
+
+
+def add_api_keys(keys: list) -> int:
+    """把通用密钥追加到 api_keys 池，返回新增数量。"""
+    cleaned = _dedup([str(k or "").strip() for k in keys if str(k or "").strip()])
+    if not cleaned:
+        return 0
+    with _CONFIG_LOCK:
+        config = load_config()
+        existing = list(config.get("api_keys") or [])
+        added = 0
+        for k in cleaned:
+            if k not in existing:
+                existing.append(k)
+                added += 1
+        if added:
+            config["api_keys"] = existing
+            save_config(config)
+        return added
+
 
 def remove_user_key(key_type: str, key: str) -> bool:
     """从密钥池删除无效 Key。"""
@@ -242,6 +309,116 @@ def remove_user_key(key_type: str, key: str) -> bool:
             save_config(config)
             return True
     return False
+
+
+def update_api_key_entry(old_key: str, new_key: str = "", key_type: str = "") -> tuple:
+    """编辑密钥池中的一条记录：替换 Key 原文，并可移动到指定类型。
+
+    Returns (changed, error_code). error_code: "" / "not_found" / "invalid_type" / "empty_key".
+    """
+    old_key = str(old_key or "").strip()
+    new_key = str(new_key or "").strip()
+    if not old_key:
+        return False, "not_found"
+    kt = str(key_type or "").strip().lower()
+    if kt:
+        kt = KEY_TYPE_ALIASES.get(kt, "")
+        if not kt:
+            return False, "invalid_type"
+    if new_key and len(new_key) > 256:
+        return False, "empty_key"
+    target_key = new_key or old_key
+
+    with _CONFIG_LOCK:
+        config = load_config()
+        changed = False
+        provider_hit = False
+        found_types = []
+        shared = old_key in (config.get("api_keys") or [])
+        single = config.get("api_key") == old_key
+
+        providers_store = config.get("providers") or {}
+        for pid, p in providers_store.items():
+            if isinstance(p, dict) and str(p.get("api_key") or "").strip() == old_key:
+                p["api_key"] = target_key
+                provider_hit = True
+                changed = True
+
+        user_keys = config.get("user_keys") or {}
+        for t in ("chat", "image", "video", "text"):
+            arr = user_keys.get(t) or []
+            if old_key in arr:
+                found_types.append("chat" if t == "text" else t)
+                user_keys[t] = [k for k in arr if k != old_key]
+                changed = True
+
+        if shared:
+            config["api_keys"] = [k for k in (config.get("api_keys") or []) if k != old_key]
+            changed = True
+        if single:
+            config.pop("api_key", None)
+            changed = True
+
+        if not changed:
+            return False, "not_found"
+
+        non_provider_found = bool(found_types or shared or single)
+        # 只有在用户显式指定类型、或该 Key 原先就在普通池中时才重新归类；
+        # 纯供应商 Key 留空类型时只改值，不额外塞进通用池。
+        if kt == "all" or (kt == "" and shared):
+            arr = list(config.get("api_keys") or [])
+            if target_key not in arr:
+                arr.append(target_key)
+            config["api_keys"] = arr
+        elif kt in ("chat", "image", "video"):
+            user_keys.setdefault(kt, [])
+            if target_key not in user_keys[kt]:
+                user_keys[kt].append(target_key)
+        elif non_provider_found:
+            for t in (found_types or ["chat"]):
+                user_keys.setdefault(t, [])
+                if target_key not in user_keys[t]:
+                    user_keys[t].append(target_key)
+
+        config["user_keys"] = user_keys
+        if provider_hit:
+            config["providers"] = providers_store
+        save_config(config)
+        return True, ""
+
+
+def get_api_key_entries() -> list:
+    """给密钥管理页用的完整列表（含明文 key，由路由层负责脱敏），按 Key 去重。"""
+    env_keys = set(_collect_env_keys())
+    merged = {}
+    order = []
+    for key_type in KEY_POOL_TYPES:
+        for e in _raw_key_pool_for_type(key_type):
+            k = e["key"]
+            if k not in merged:
+                merged[k] = {
+                    "key": k,
+                    "types": [],
+                    "origin": e["origin"],
+                    "provider": e.get("provider", ""),
+                    "source": "env" if k in env_keys else "config",
+                }
+                order.append(k)
+            if key_type not in merged[k]["types"]:
+                merged[k]["types"].append(key_type)
+            # 优先级更高的来源保留（供应商/手动优先于 env）
+            if e["origin"] in ("provider", "user_keys", "api_keys", "api_key"):
+                merged[k]["origin"] = e["origin"]
+                if e.get("provider"):
+                    merged[k]["provider"] = e["provider"]
+    out = []
+    for k in order:
+        item = merged[k]
+        if len(item["types"]) >= 3:
+            item["types"] = ["all"]
+        out.append(item)
+    return out
+
 
 def record_key_response(key: str, response_time: float):
     _key_response_cache[key] = response_time
@@ -303,14 +480,15 @@ def get_api_keys() -> list:
 
 def get_api_keys_with_sources() -> list:
     env_keys = set(_collect_env_keys())
-    seen = set()
     out = []
-    for key_type in ["chat", "image", "video"]:
-        pool = get_key_pool_for_type(key_type)
-        for k in pool:
-            if k and k not in seen:
-                seen.add(k)
-                out.append({"key": k, "source": "env" if k in env_keys else "config"})
+    for item in get_api_key_entries():
+        out.append({
+            "key": item["key"],
+            "source": item["source"],
+            "types": item["types"],
+            "origin": item["origin"],
+            "provider": item["provider"],
+        })
     return out
 
 
@@ -419,12 +597,22 @@ def remove_api_key_single(key: str) -> tuple:
         if key in (config.get("api_keys") or []):
             config["api_keys"] = [k for k in config["api_keys"] if k != key]
             changed = True
-        for key_type in ["chat", "image", "video"]:
-            user_keys = config.get("user_keys", {}).get(key_type, [])
+        user_keys_all = config.get("user_keys", {}) or {}
+        for key_type in ["chat", "image", "video", "text"]:
+            user_keys = user_keys_all.get(key_type, []) or []
             if key in user_keys:
-                config["user_keys"][key_type] = [k for k in user_keys if k != key]
+                user_keys_all[key_type] = [k for k in user_keys if k != key]
+                changed = True
+        if user_keys_all:
+            config["user_keys"] = user_keys_all
+        providers_store = config.get("providers", {}) or {}
+        for pid, p in providers_store.items():
+            if isinstance(p, dict) and str(p.get("api_key") or "").strip() == key:
+                p["api_key"] = ""
                 changed = True
         if changed:
+            if providers_store:
+                config["providers"] = providers_store
             save_config(config)
     env_keys = set(_collect_env_keys()) | set((config.get("official_keys") or {}).values())
     still_active = key in env_keys

@@ -218,6 +218,19 @@ export function saveConfigKeys(keys: string[], append = false) {
   if (append) form.append('append', 'true')
   return apiFetch(API_BASE + '/config/keys', { method: 'POST', body: form }).then((r) => r.json())
 }
+export function addKeyPoolKey(type: 'chat' | 'image' | 'video' | 'all', key: string) {
+  const form = new FormData()
+  form.append('type', type)
+  form.append('key', key)
+  return apiFetch(API_BASE + '/config/key-pool', { method: 'POST', body: form }).then((r) => r.json())
+}
+export function updateKeyPoolKey(id: string, type: string, key: string) {
+  const form = new FormData()
+  form.append('id', id)
+  form.append('type', type)
+  form.append('key', key)
+  return apiFetch(API_BASE + '/config/key-pool', { method: 'PATCH', body: form }).then((r) => r.json())
+}
 export function removeConfigKey(id: string) {
   const form = new FormData()
   form.append('id', id)

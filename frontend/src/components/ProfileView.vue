@@ -71,7 +71,7 @@
       <div class="yc-profile-group">
         <h3 class="yc-profile-group-title">设置</h3>
         <div class="yc-profile-grid">
-          <div class="yc-profile-setting-card" @click="showApiSheet = true">
+          <div class="yc-profile-setting-card" @click="showKeySheet = true">
             <div class="yc-profile-setting-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>
@@ -79,8 +79,8 @@
               </svg>
             </div>
             <div class="yc-profile-setting-info">
-              <span class="yc-profile-setting-name">API 配置</span>
-              <span class="yc-profile-setting-desc">聊天 / 图片 / 视频密钥</span>
+              <span class="yc-profile-setting-name">密钥管理</span>
+              <span class="yc-profile-setting-desc">{{ keyCount > 0 ? `密钥池 · 已保存 ${keyCount} 把` : '聊天 / 图片 / 视频密钥池' }}</span>
             </div>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="yc-profile-setting-arrow">
               <polyline points="9 18 15 12 9 6"/>
@@ -179,7 +179,7 @@
       </div>
     </div>
 
-    <div class="yc-profile-version">柚创 v1.2.1 · Pomelo</div>
+    <div class="yc-profile-version">柚创 v1.2.2 · Pomelo</div>
 
     <ProfileTaskOverlays
       :show-video-manager="showVideoManager"
@@ -261,6 +261,8 @@
         </div>
       </div>
     </Transition>
+
+    <KeyManagerSheet :open="showKeySheet" @close="showKeySheet = false" @changed="onKeysChanged" />
 
     <!-- 模型选择 Sheet -->
     <Transition name="yc-sheet">
@@ -648,8 +650,10 @@ function hideBrokenImage(e: Event) {
 }
 import YCSelect from '@/components/shared/YCSelect.vue'
 import ProviderSettings from '@/components/ProviderSettings.vue'
+import KeyManagerSheet from '@/components/KeyManagerSheet.vue'
 import ProfileTaskOverlays from '@/components/ProfileTaskOverlays.vue'
 import { useTasks } from '@/composables/useTasks'
+import { useConfig } from '@/composables/useConfig'
 import { useUsage } from '@/composables/useUsage'
 import { useToast } from '@/composables/useToast'
 import { useI18n, LANGS } from '@/i18n'
@@ -659,6 +663,7 @@ import { taskMediaUrl } from '@/api'
 import { getFriendlyTaskName, getTaskTypeLabel, getStatusLabel } from '@/utils/taskNames'
 
 const { tasks, loadTaskList, deleteTaskById } = useTasks()
+const { keyCount, loadKeyInfo } = useConfig()
 const { showToast } = useToast()
 const { switchLang, lang } = useI18n()
 const langPickerOpen = ref(false)
@@ -678,6 +683,7 @@ const voiceEnabled = ref(true)
 const showVideoManager = ref(false)
 const showTaskList = ref(false)
 const showApiSheet = ref(false)
+const showKeySheet = ref(false)
 const showModelSheet = ref(false)
 const showProviderSheet = ref(false)
 const showUrlSheet = ref(false)
@@ -715,6 +721,10 @@ function onProviderChanged() {
   loadLocalConfig()
   loadBaseUrlsFromServer()
   loadSelectedModelsFromServer()
+}
+
+function onKeysChanged() {
+  loadKeyInfo()
 }
 const showVoiceSheet = ref(false)
 const showDescriptionManager = ref(false)
