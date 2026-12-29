@@ -33,9 +33,10 @@ class KeyRing:
 
     def next(self) -> str:
         """轮转取下一个 Key（普通请求调用，均匀分摊）。"""
-        idx = next(self._count) % len(self._keys)
-        self._last = self._keys[idx]
-        return self._last
+        with self._lock:
+            idx = next(self._count) % len(self._keys)
+            self._last = self._keys[idx]
+            return self._last
 
     def rotate(self) -> str:
         """强制切换到下一个 Key（429 换 Key 重试调用）。"""
@@ -47,7 +48,8 @@ class KeyRing:
     @property
     def last_key(self) -> str:
         """最近一次请求实际使用的 Key（401 剔除时用，避免剔错 Key）。"""
-        return self._last or (self._keys[0] if self._keys else "")
+        with self._lock:
+            return self._last or (self._keys[0] if self._keys else "")
 
     @property
     def keys(self) -> list:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
 import threading
 import time
@@ -193,7 +194,22 @@ def is_local_client(request: Request) -> bool:
     return peer in ("127.0.0.1", "::1", "localhost", "testclient")
 
 
+def get_local_api_token() -> str:
+    """移动端每次启动生成的随机本机接口令牌；桌面版未设置时为空，不做限制。"""
+    return (os.environ.get("YOUCHUANG_API_TOKEN") or "").strip()
+
+
+def is_valid_local_api_token(candidate: str) -> bool:
+    expected = get_local_api_token()
+    if not expected:
+        return True
+    candidate = (candidate or "").strip()
+    return bool(candidate) and secrets.compare_digest(candidate, expected)
+
+
 def require_local_or_admin(request: Request) -> None:
+    if not is_valid_local_api_token(request.headers.get("x-yc-token", "") or request.query_params.get("yc_token", "")):
+        raise HTTPException(status_code=401, detail="本机接口访问令牌缺失或无效")
     if not (is_local_client(request) or is_admin_request(request)):
         raise HTTPException(status_code=401, detail="管理员权限不足，请先验证管理员密码")
 

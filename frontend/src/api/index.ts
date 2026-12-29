@@ -8,11 +8,29 @@ const APK_ORIGIN = typeof localStorage !== 'undefined' ? (localStorage.getItem('
 export const API_BASE = isAPK ? APK_ORIGIN + '/api' : '/api'
 export const API_ORIGIN = isAPK ? APK_ORIGIN : ''
 
-// 统一将相对路径拼后台域名：APK 内页面以 file:// 或 localhost 打开，相对路径会指向手机本地，必须补上向外地址
+let cachedApiToken = ''
+/** APK 每次启动由原生层生成随机本机令牌；桌面/网站环境为空。 */
+export function getApiToken(): string {
+  if (cachedApiToken) return cachedApiToken
+  try {
+    const native = (window as any).YouChuangNative
+    cachedApiToken = String(native?.getApiToken?.() || '')
+  } catch { cachedApiToken = '' }
+  return cachedApiToken
+}
+
+function withApiToken(url: string): string {
+  const token = getApiToken()
+  if (!token) return url
+  return url + (url.includes('?') ? '&' : '?') + 'yc_token=' + encodeURIComponent(token)
+}
+
+// 统一将相对路径拼后台域名：APK 内页面以 http://localhost 打开，相对路径会指向手机本地，必须补上向外地址
 export function resolveApiUrl(path: string): string {
   if (!path) return ''
   if (/^(https?:|data:)/.test(path)) return path
-  return (isAPK ? APK_ORIGIN : '') + path
+  const url = (isAPK ? APK_ORIGIN : '') + path
+  return isAPK ? withApiToken(url) : url
 }
 
 // 媒体标签（<img>/<video>/<a download>）无法携带 Authorization 请求头；
@@ -35,7 +53,7 @@ function getErrorMessage(e: any): string {
   const low = msg.toLowerCase()
   if (msg.includes('429') || /\brate[ -]?limit\b|\btoo many requests\b/.test(low)) return '使用人数较多，请稍等 1-2 分钟再试'
   if (low.includes('retries') || low.includes('max retries')) return '生成超时，请稍后重试'
-  if (low.includes('api key') || low.includes('api_key') || msg.includes('401') || msg.includes('鉴权')) return 'API Key 无效，请到「我的 → API 配置」检查'
+  if (low.includes('api key') || low.includes('api_key') || msg.includes('401') || msg.includes('鉴权')) return 'API Key 无效，请到「我的 → 密钥管理」检查'
   if (low.includes('network') || low.includes('timeout') || low.includes('timed out')) return '网络不稳定，请检查网络后重试'
   if (msg.includes('额度') || msg.includes('quota')) return '额度已用完，请更换 Key 或稍后再试'
   if (msg.includes('被拒绝') || msg.includes('rejected')) return '内容被拒绝，请换个说法试试'
@@ -131,6 +149,8 @@ async function doApiFetch(input: RequestInfo | URL, init: RequestInit, allowAdmi
   const internal = isInternalApiUrl(url)
 
   if (internal) {
+    const localToken = getApiToken()
+    if (localToken && !headers.has('x-yc-token')) headers.set('x-yc-token', localToken)
     if (!headers.has('Authorization')) {
       const token = localStorage.getItem('yc_token')
       if (token) headers.set('Authorization', 'Bearer ' + token)
@@ -254,6 +274,22 @@ export function setWatermark(enabled: boolean) {
   form.append('enabled', String(enabled))
   return apiFetch(API_BASE + '/config/watermark', { method: 'POST', body: form })
 }
+export function testKeyPoolKey(id: string) {
+  const form = new FormData()
+  form.append('id', id)
+  return apiFetch(API_BASE + '/config/key-pool/test', { method: 'POST', body: form }).then((r) => r.json())
+}
+export function exportKeyBackup(password: string) {
+  const form = new FormData()
+  form.append('password', password)
+  return apiFetch(API_BASE + '/config/backup/export', { method: 'POST', body: form }).then((r) => r.json())
+}
+export function importKeyBackup(password: string, backup: string) {
+  const form = new FormData()
+  form.append('password', password)
+  form.append('backup', backup)
+  return apiFetch(API_BASE + '/config/backup/import', { method: 'POST', body: form }).then((r) => r.json())
+}
 export function addUserKey(type: 'chat' | 'image' | 'video', key: string) {
   const headers: Record<string, string> = {}
   headers['Content-Type'] = 'application/json'
@@ -328,7 +364,7 @@ export function getArtifacts(taskId: string) {
   return request(API_BASE + '/tasks/' + taskId + '/artifacts')
 }
 export function getArtifactFileUrl(taskId: string, artifactId: string) {
-  return API_BASE + '/tasks/' + taskId + '/artifacts/' + encodeURIComponent(artifactId) + '/file'
+  return resolveApiUrl('/api/tasks/' + taskId + '/artifacts/' + encodeURIComponent(artifactId) + '/file')
 }
 export function getArtifactCascadePreview(taskId: string, artifactId: string) {
   return request(API_BASE + '/tasks/' + taskId + '/artifacts/' + encodeURIComponent(artifactId) + '/cascade-preview')

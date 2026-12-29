@@ -6,7 +6,7 @@
         <h3 class="yc-sheet-title">密钥管理</h3>
         <div class="yc-sheet-content">
           <!-- 列表视图 -->
-          <template v-if="!editorOpen">
+          <template v-if="!editorOpen && !backupMode">
             <div class="yc-key-summary">
               <div class="yc-key-summary-title">密钥池 <span>{{ items.length }} 把</span></div>
               <div class="yc-key-summary-line">
@@ -20,6 +20,10 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
               添加密钥
             </button>
+            <div class="yc-key-backup-actions">
+              <button type="button" class="yc-key-secondary-btn" @click="openBackup('export')">导出加密备份</button>
+              <button type="button" class="yc-key-secondary-btn" @click="openBackup('import')">导入备份</button>
+            </div>
 
             <div v-if="loading" class="yc-key-empty">正在读取密钥池…</div>
             <div v-else-if="!items.length" class="yc-key-empty">
@@ -38,12 +42,35 @@
                   <div class="yc-key-row-sub">{{ originLabel(item) }}</div>
                 </div>
                 <div class="yc-key-row-actions">
+                  <button type="button" class="yc-key-action" :disabled="testingId === item.id" @click="testItem(item)">{{ testingId === item.id ? '测试中' : '测试' }}</button>
                   <button type="button" class="yc-key-action" :disabled="item.source === 'env'" @click="openEdit(item)">编辑</button>
                   <button type="button" class="yc-key-action yc-key-action--danger" :disabled="item.source === 'env'" @click="removeItem(item)">删除</button>
                 </div>
               </div>
             </div>
             <p class="yc-key-tip">密钥只保存在本机应用私有目录；同一类型有多把密钥时自动轮换使用。</p>
+          </template>
+
+          <!-- 加密备份导入 / 导出 -->
+          <template v-else-if="backupMode">
+            <button type="button" class="yc-key-back" @click="closeBackup">← 返回密钥列表</button>
+            <div class="yc-config-form">
+              <div class="yc-config-field">
+                <label>备份密码（至少 6 位）</label>
+                <input v-model="backupPassword" type="password" class="yc-key-password-input" placeholder="输入用于加解密备份的密码" autocomplete="new-password" />
+              </div>
+              <template v-if="backupMode === 'export'">
+                <p class="yc-key-tip">导出内容包含本机全部密钥、供应商和模型配置，使用 PBKDF2 + AES-GCM 加密。</p>
+                <button type="button" class="yc-config-save" :disabled="backupBusy" @click="doExport">{{ backupBusy ? '生成中…' : '生成加密备份' }}</button>
+                <textarea v-if="backupText" v-model="backupText" readonly rows="5" class="yc-key-textarea" placeholder="备份内容"></textarea>
+                <button v-if="backupText" type="button" class="yc-key-secondary-btn" @click="copyBackup">复制备份内容</button>
+              </template>
+              <template v-else>
+                <textarea v-model="backupText" rows="5" class="yc-key-textarea" placeholder="粘贴 YCB1: 开头的加密备份内容"></textarea>
+                <button type="button" class="yc-config-save" :disabled="backupBusy" @click="doImport">{{ backupBusy ? '导入中…' : '导入并恢复配置' }}</button>
+              </template>
+              <p v-if="errorMsg" class="yc-key-error">{{ errorMsg }}</p>
+            </div>
           </template>
 
           <!-- 添加 / 编辑视图 -->
@@ -137,6 +164,11 @@ const formKey = ref('')
 const showKey = ref(false)
 const saving = ref(false)
 const errorMsg = ref('')
+const testingId = ref('')
+const backupMode = ref<'' | 'export' | 'import'>('')
+const backupPassword = ref('')
+const backupText = ref('')
+const backupBusy = ref(false)
 
 const typeOptions = [
   { value: 'chat', label: '聊天' },
@@ -200,6 +232,96 @@ function resetForm() {
   formKey.value = ''
   showKey.value = false
   errorMsg.value = ''
+}
+
+async function testItem(item: any) {
+  if (testingId.value) return
+  testingId.value = item.id
+  try {
+    const r: any = await api.testKeyPoolKey(item.id)
+    showToast(r?.detail || (r?.ok ? '连接成功' : '测试失败'), r?.ok ? 2200 : 3200)
+  } catch (e: any) {
+    showToast(e?.message || '测试失败，请检查网络', 3000)
+  } finally {
+    testingId.value = ''
+  }
+}
+
+function openBackup(mode: 'export' | 'import') {
+  backupMode.value = mode
+  backupPassword.value = ''
+  backupText.value = ''
+  errorMsg.value = ''
+}
+
+function closeBackup() {
+  backupMode.value = ''
+  backupPassword.value = ''
+  backupText.value = ''
+  errorMsg.value = ''
+}
+
+async function doExport() {
+  errorMsg.value = ''
+  if (backupPassword.value.length < 6) {
+    errorMsg.value = '备份密码至少 6 位'
+    return
+  }
+  backupBusy.value = true
+  try {
+    const r: any = await api.exportKeyBackup(backupPassword.value)
+    if (r?.ok && r.backup) {
+      backupText.value = r.backup
+      showToast('备份已生成，请妥善保存', 2500)
+    } else {
+      errorMsg.value = r?.detail || '生成备份失败'
+      showToast(errorMsg.value, 3000)
+    }
+  } catch (e: any) {
+    errorMsg.value = e?.message || '生成备份失败'
+    showToast(errorMsg.value, 3000)
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+async function doImport() {
+  errorMsg.value = ''
+  if (backupPassword.value.length < 6) {
+    errorMsg.value = '备份密码至少 6 位'
+    return
+  }
+  if (!backupText.value.trim()) {
+    errorMsg.value = '请粘贴备份内容'
+    return
+  }
+  backupBusy.value = true
+  try {
+    const r: any = await api.importKeyBackup(backupPassword.value, backupText.value.trim())
+    if (r?.ok) {
+      showToast(r.detail || '备份已导入', 2500)
+      emit('changed')
+      await load()
+      closeBackup()
+    } else {
+      errorMsg.value = r?.detail || '导入失败'
+      showToast(errorMsg.value, 3200)
+    }
+  } catch (e: any) {
+    errorMsg.value = e?.message || '导入失败'
+    showToast(errorMsg.value, 3200)
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+async function copyBackup() {
+  try {
+    await navigator.clipboard.writeText(backupText.value)
+    showToast('备份内容已复制', 1800)
+  } catch {
+    showToast('复制失败，请长按备份文本手动复制', 2500)
+  }
 }
 
 function openAdd() {
@@ -298,6 +420,7 @@ async function removeItem(item: any) {
 watch(() => props.open, (v) => {
   if (v) {
     editorOpen.value = false
+    backupMode.value = ''
     resetForm()
     load()
   }
@@ -376,7 +499,29 @@ watch(() => props.open, (v) => {
 .yc-key-badge--env { background: rgba(150, 150, 150, 0.18); color: var(--yc-text-secondary); }
 .yc-key-badge--provider { background: rgba(120, 170, 255, 0.16); color: #9ec1ff; }
 .yc-key-row-sub { margin-top: 5px; font-size: 11px; color: var(--yc-text-secondary); }
-.yc-key-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.yc-key-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 150px; }
+.yc-key-backup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.yc-key-secondary-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--yc-border);
+  background: var(--yc-surface);
+  color: var(--yc-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 8px;
+}
+.yc-key-password-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--yc-border);
+  background: var(--yc-surface);
+  color: var(--yc-text-primary);
+  padding: 12px;
+  font-size: 14px;
+}
 .yc-key-action {
   min-height: 44px;
   padding: 0 10px;

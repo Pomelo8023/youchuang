@@ -64,6 +64,12 @@ def _ws_origin_allowed(websocket: WebSocket) -> bool:
 @router.websocket("/ws/tasks")
 async def ws_tasks(websocket: WebSocket):
     """WebSocket 任务状态推送端点。"""
+    from web.security import get_local_api_token, is_valid_local_api_token
+    if get_local_api_token():
+        supplied = websocket.query_params.get("yc_token", "") or websocket.headers.get("x-yc-token", "")
+        if not is_valid_local_api_token(supplied):
+            await websocket.close(code=1008, reason="Token required")
+            return
     if not _ws_origin_allowed(websocket):
         await websocket.close(code=1008, reason="Origin not allowed")
         return

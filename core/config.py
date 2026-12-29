@@ -113,13 +113,23 @@ class AppSettings(BaseModel):
     providers: dict = Field(default_factory=dict)
 
 
+def _secure_store_cls():
+    """Android APK 内使用原生 Android Keystore 加解密配置文件；桌面版返回 None。"""
+    if os.environ.get("YOUCHUANG_MOBILE") != "1":
+        return None
+    try:
+        from com.xioyun.youchuang import SecureStore
+        return SecureStore
+    except Exception:
+        return None
+
+
 def load_settings() -> AppSettings:
-    _ensure_config_dir()
-    if os.path.exists(CONFIG_FILE):
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-            raw = json.load(f)
+    raw = load_config()
+    try:
         return AppSettings(**raw)
-    return AppSettings()
+    except Exception:
+        return AppSettings()
 
 
 # ═══════════════════════════════════════════════════
@@ -536,12 +546,22 @@ def load_config() -> dict:
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return data if isinstance(data, dict) else {}
+            if not isinstance(data, dict):
+                return {}
+            if data.get("__yc_enc__"):
+                cls = _secure_store_cls()
+                if cls is None:
+                    logger.error("[配置] 当前环境无法解密 Android 加密配置")
+                    return {}
+                plain = str(cls.decrypt(str(data.get("data", ""))))
+                decoded = json.loads(plain)
+                return decoded if isinstance(decoded, dict) else {}
+            return data
         except json.JSONDecodeError:
             logger.error("[配置] config.json 格式损坏，临时按空配置读取（请检查备份恢复）")
             return {}
-        except OSError as e:
-            logger.warning(f"[配置] 读取 config.json 失败: {e}")
+        except Exception as e:
+            logger.error(f"[配置] 读取/解密 config.json 失败: {e}")
             return {}
     return {}
 
@@ -551,8 +571,13 @@ def save_config(config: dict):
         _ensure_config_dir()
         tmp_path = f"{CONFIG_FILE}.{uuid.uuid4().hex}.tmp"
         try:
+            payload = config
+            cls = _secure_store_cls()
+            if cls is not None:
+                plain = json.dumps(config, ensure_ascii=False)
+                payload = {"__yc_enc__": 1, "data": str(cls.encrypt(plain))}
             with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(config, f, indent=2, ensure_ascii=False)
+                json.dump(payload, f, indent=2, ensure_ascii=False)
             try:
                 os.chmod(tmp_path, 0o600)
             except OSError:

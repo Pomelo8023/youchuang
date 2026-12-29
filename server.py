@@ -187,6 +187,23 @@ class OriginGuardMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+
+class LocalApiTokenMiddleware(BaseHTTPMiddleware):
+    """Android 移动端本机接口令牌校验：阻断同一设备上其他应用访问 127.0.0.1 API。"""
+
+    async def dispatch(self, request: Request, call_next):
+        from web.security import get_local_api_token, is_valid_local_api_token
+        if not get_local_api_token():
+            return await call_next(request)
+        path = request.url.path or ""
+        if path == "/api/health" or not (path.startswith("/api/") or path.startswith("/ws/")):
+            return await call_next(request)
+        supplied = request.headers.get("x-yc-token", "") or request.query_params.get("yc_token", "")
+        if not is_valid_local_api_token(supplied):
+            return JSONResponse(status_code=401, content={"detail": "本机接口访问令牌缺失或无效"})
+        return await call_next(request)
+
+
 # ============================================================
 # 全局异常处理
 # ============================================================
@@ -307,7 +324,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="柚创",
     description="有温度的 AI 视频创作伙伴",
-    version="1.2.3",
+    version="1.2.4",
     lifespan=lifespan,
 )
 
@@ -323,6 +340,9 @@ app.add_middleware(SecureHeadersMiddleware)
 
 # 3. GZip压缩（大于1KB的响应自动压缩）
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+# 3.5 移动端本机接口令牌校验（在 CORS 内层，确保 401 响应也带 CORS 头）
+app.add_middleware(LocalApiTokenMiddleware)
 
 # 4. CORS跨域配置
 # 生产环境应该限制具体域名，不要用*
@@ -395,7 +415,7 @@ async def health_check():
         "ok": True,
         "status": "ok",
         "timestamp": time.time(),
-        "version": "1.2.3",
+        "version": "1.2.4",
         "service": "柚创 AI 视频生成器"
     }
 

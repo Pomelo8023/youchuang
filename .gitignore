@@ -40,3 +40,7 @@ frontend/android/**/build/
 # PyInstaller 桌面打包产物
 build/
 /dist/
+
+# 发布签名私钥与口令（绝不提交）
+frontend/android/*.keystore
+frontend/android/keystore.properties

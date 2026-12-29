@@ -6,12 +6,12 @@ const config: CapacitorConfig = {
   webDir: '../static-mobile',
   bundledWebRuntime: false,
   server: {
-    androidScheme: 'https',
-    cleartext: true,
+    // 使用 http://localhost 承载前端，与 http://127.0.0.1:8765 同属 HTTP，避免混合内容放行
+    androidScheme: 'http',
   },
   android: {
-    allowMixedContent: true,
-    webContentsDebuggingEnabled: true,
+    allowMixedContent: false,
+    webContentsDebuggingEnabled: false,
   },
   plugins: {
     SplashScreen: {

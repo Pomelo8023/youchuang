@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { appState } from '@/store'
 import * as api from '@/api'
-import { API_ORIGIN } from '@/api'
+import { getApiToken, API_ORIGIN } from '@/api'
 import { t } from '@/i18n'
 import { useToast } from './useToast'
 import { useGa } from './useGa'
@@ -40,7 +40,9 @@ function setTaskListInterval(ms: number) {
 function getWsUrl(): string {
   // 优先使用 API_ORIGIN（APK 远程源），否则用当前页面 origin（Vite 开发时由 /ws 代理转发到 8765）
   const base = (API_ORIGIN || location.origin || '').replace(/\/$/, '')
-  return base.replace(/^http/i, 'ws') + '/ws/tasks'
+  const token = getApiToken()
+  const qs = token ? '?yc_token=' + encodeURIComponent(token) : ''
+  return base.replace(/^http/i, 'ws') + '/ws/tasks' + qs
 }
 
 function clearWsTimers() {

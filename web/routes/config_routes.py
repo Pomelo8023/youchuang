@@ -34,6 +34,7 @@ from core.config import (
     get_watermark_config,
     get_workspaces,
     load_config,
+    save_config,
     remove_api_key_single,
     set_youchuang_domain,
     set_api_key,
@@ -461,6 +462,111 @@ async def add_user_key_endpoint(request: Request):
 # ═══════════════════════════════════════════════════
 # 供应商（Provider）配置：Agnes 免费 / Infistar 付费 / 自定义网关
 # ═══════════════════════════════════════════════════
+
+def _require_backup_secure_store():
+    if os.environ.get("YOUCHUANG_MOBILE") != "1":
+        raise HTTPException(status_code=501, detail="加密备份仅在 Android APK 内可用")
+    try:
+        from com.xioyun.youchuang import SecureStore
+        return SecureStore
+    except Exception:
+        raise HTTPException(status_code=501, detail="当前设备不支持 Android Keystore 备份")
+
+
+@router.post("/api/config/key-pool/test")
+async def test_key_pool_entry(request: Request, id: str = Form("")):
+    """测试密钥池中指定 Key 是否能访问对应模型接口（不修改配置）。"""
+    require_local_or_admin(request)
+    id = (id or "").strip()
+    if not id:
+        raise HTTPException(status_code=422, detail="缺少密钥 ID")
+    entries = get_api_key_entries()
+    target = next((it for it in entries if _key_id(it["key"]) == id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="密钥不存在")
+    key = target["key"]
+    from core.config import get_base_urls, get_provider_settings
+    base = ""
+    pid = target.get("provider") or ""
+    if pid:
+        try:
+            base = (get_provider_settings(pid, mask_key=False).get("base_url") or "").strip()
+        except Exception:
+            base = ""
+    if not base:
+        urls = get_base_urls() or {}
+        base = (urls.get("text") or urls.get("image") or urls.get("video") or "").strip()
+    base = base.rstrip("/")
+    if not base:
+        return {"ok": False, "detail": "尚未配置接口地址"}
+    url = base if base.endswith("/models") else base + "/models"
+    from core.api.http_session import http_get
+    try:
+        resp = await asyncio.to_thread(
+            http_get, url, headers={"Authorization": f"Bearer {key}"}, timeout=12,
+        )
+        if resp.status_code == 200:
+            try:
+                data = resp.json()
+                ids = [m.get("id") for m in (data.get("data") or []) if isinstance(m, dict)]
+            except Exception:
+                ids = []
+            return {"ok": True, "detail": f"连接成功，可用模型 {len(ids)} 个"}
+        if resp.status_code in (401, 403):
+            return {"ok": False, "detail": "Key 无效或没有权限"}
+        if resp.status_code == 429:
+            return {"ok": False, "detail": "请求过于频繁（429），请稍后再试"}
+        return {"ok": False, "detail": f"上游返回 HTTP {resp.status_code}"}
+    except Exception as e:
+        return {"ok": False, "detail": "连接失败：" + str(e)[:100]}
+
+
+@router.post("/api/config/backup/export")
+async def export_key_backup(request: Request, password: str = Form(...)):
+    """导出密钥/供应商配置为密码加密备份（PBKDF2 + AES-GCM）。"""
+    require_local_or_admin(request)
+    if len(password or "") < 6:
+        raise HTTPException(status_code=422, detail="备份密码至少 6 位")
+    cls = _require_backup_secure_store()
+    cfg = load_config()
+    import json as _json
+    fields = ("api_key", "api_keys", "user_keys", "providers", "models", "base_urls", "youchuang_domain", "watermark")
+    payload = {k: cfg[k] for k in fields if k in cfg}
+    try:
+        blob = str(cls.encryptWithPassword(_json.dumps(payload, ensure_ascii=False), password))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"加密备份失败：{str(e)[:80]}")
+    return {"ok": True, "version": 1, "backup": "YCB1:" + blob}
+
+
+@router.post("/api/config/backup/import")
+async def import_key_backup(request: Request, password: str = Form(...), backup: str = Form(...)):
+    """导入密码加密备份，仅恢复密钥与模型/供应商配置，不覆盖本机工作区。"""
+    require_local_or_admin(request)
+    raw = (backup or "").strip()
+    if raw.startswith("YCB1:"):
+        raw = raw[5:].strip()
+    if not raw:
+        raise HTTPException(status_code=422, detail="请粘贴备份内容")
+    cls = _require_backup_secure_store()
+    import json as _json
+    try:
+        plain = str(cls.decryptWithPassword(raw, password or ""))
+        data = _json.loads(plain)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"导入失败：{str(e)[:100]}")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="备份内容格式错误")
+    cfg = load_config()
+    fields = ("api_key", "api_keys", "user_keys", "providers", "models", "base_urls", "youchuang_domain", "watermark")
+    for k in fields:
+        if k in data:
+            cfg[k] = data[k]
+    save_config(cfg)
+    reset_key_ring()
+    reset_rate_limiter()
+    return {"ok": True, "key_count": len(get_api_key_entries()), "detail": "备份已导入"}
+
 
 @router.get("/api/providers")
 async def get_providers():

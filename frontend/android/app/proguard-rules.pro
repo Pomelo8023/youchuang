@@ -19,3 +19,18 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+
+# Chaquopy / Python 反射访问
+-keep class com.chaquo.** { *; }
+-keep class cn.xioyun.youchuang.** { *; }
+-keepclassmembers class cn.xioyun.youchuang.** { *; }
+# Capacitor / Cordova 插件反射
+-keep class com.getcapacitor.** { *; }
+-keepclassmembers class com.getcapacitor.** { *; }
+-keep class com.getcapacitor.plugin.** { *; }
+-keep class org.apache.cordova.** { *; }
+# AndroidX WebKit / 安全加密
+-keep class androidx.security.** { *; }
+-keep class android.security.** { *; }
+-dontwarn org.conscrypt.**
