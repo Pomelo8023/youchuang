@@ -244,7 +244,7 @@ youchuang/
 │   └── ...                    # 清理旧任务、回归脚本等运维工具
 ├── tests/                     # pytest 测试集（390+ 项，含安全/配置/路径回归）
 ├── frontend/tests/            # Node 前端回归测试（Token 注入约束与版本一致性）
-└── scripts/ci.example.yml     # CI 模板：pytest + 前端类型检查、测试与构建
+└── .github/workflows/ci.yml   # CI：pytest + 前端类型检查、回归测试与构建
 ```
 
 ---
