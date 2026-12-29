@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -156,7 +157,11 @@ def make_splash(logo: Image.Image) -> Path:
     base.alpha_composite(_dot_blink(), (52, 285))
     draw = ImageDraw.Draw(base)
     draw.text((68, 279), "正在启动本地服务…", font=small_font, fill=(141, 156, 144, 255))
-    draw.text((588, 280), "v1.1.0", font=tiny_font, fill=(95, 111, 99, 255), anchor="ra")
+    try:
+        _ver = json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version", "")
+    except Exception:
+        _ver = ""
+    draw.text((588, 280), f"v{_ver}" if _ver else "", font=tiny_font, fill=(95, 111, 99, 255), anchor="ra")
 
     # 进度条轨道（启动器在该坐标上叠加流动高光）
     track = Image.new("RGBA", (w, 8), (0, 0, 0, 0))

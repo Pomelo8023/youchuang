@@ -6,13 +6,14 @@
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat-square&logo=fastapi&logoColor=white">
   <img alt="Vue" src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white">
-  <img alt="Backend Tests" src="https://img.shields.io/badge/Tests-361%20passed-2e7d32?style=flat-square&logo=pytest&logoColor=white">
+  <img alt="Backend Tests" src="https://img.shields.io/badge/Tests-pytest-2e7d32?style=flat-square&logo=pytest&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6?style=flat-square">
 </p>
 
 <p align="center">
   <a href="https://github.com/Pomelo8023/youchuang/releases/latest"><img alt="Download Windows EXE" src="https://img.shields.io/badge/Download-Windows%20EXE%20%E2%80%94%20%E5%85%8D%E5%AE%89%E8%A3%85%E5%8D%B3%E7%94%A8-7A9B7A?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/Pomelo8023/youchuang/releases"><img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK%20%28arm64%29-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
   <a href="https://github.com/Pomelo8023/youchuang"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/Pomelo8023/youchuang?style=for-the-badge&logo=github&color=E89A5E"></a>
 </p>
 
@@ -30,6 +31,7 @@
   <a href="#arch">🧠 架构说明</a> ·
   <a href="#models">🎛️ 模型与供应商</a> ·
   <a href="#deploy">🌐 服务器部署</a> ·
+  <a href="#android">🤖 Android APK</a> ·
   <a href="#security">🔐 安全说明</a>
 </p>
 
@@ -70,7 +72,7 @@
 | ⏸️ **检查点暂停与恢复** | 流水线支持检查点暂停（`CheckpointPause`），手动确认分步产物后再继续，也可在中断后恢复 |
 | 🔊 **配音、字幕与合成** | Edge-TTS 免费语音合成、音色目录、SRT 字幕生成与烧录、水印开关、MoviePy 隔离临时音频合成（并发不串音） |
 | 📡 **实时进度与后台队列** | WebSocket 实时进度推送 + 断线指数退避重连，页面隐藏时暂停轮询；任务离开页面云端继续跑，支持停止、续传、删除与模型切换 |
-| 📲 **多端与多语言** | 响应式桌面/移动界面、**墨绿抹茶暗色 + 暖纸亮色**双主题、本地圆体字体；内置多语言 i18n 懒加载；支持局域网手机浏览器直接访问或 Capacitor 打包 APK |
+| 📲 **多端与多语言** | 响应式桌面/移动界面、**墨绿抹茶暗色 + 暖纸亮色**双主题、本地圆体字体；内置多语言 i18n 懒加载；支持局域网手机浏览器直接访问，或使用内置后端的独立 Android APK |
 | 🖥️ **桌面版体验** | Windows 免安装 EXE：启动画面 + 无黑框控制台 + 系统托盘图标（左键打开、右键退出）+ 自动打开浏览器，配置/作品/日志全部保存在 exe 同级目录 |
 
 ---
@@ -121,7 +123,7 @@
 3. 双击文件夹里的 **`YouChuang.exe`**：先出现品牌启动画面，几秒后自动打开默认浏览器进入创作界面（没有黑色控制台窗口）。
 4. 启动后程序常驻**系统托盘**（右下角柚子图标）：左键重新打开页面，右键「退出柚创」才会真正停止服务。
 5. 首次运行若出现蓝色 SmartScreen 提示，点击「更多信息 → 仍要运行」；若需手机连同一 Wi-Fi 访问，防火墙弹窗请勾选「专用网络」并允许。
-6. 打开网页「我的 → API Key / 供应商」，直接填写你的模型 Key 即可开始使用。
+6. 打开网页「我的 → 密钥管理 / 模型选择 / 供应商与付费模型」，直接填写你的模型 Key 即可开始使用。
 
 **便携设计**：所有配置（`.youchuang_config/`）、作品（`.working_dir/`）和日志（`logs/`）都保存在 `YouChuang.exe` 同级目录，重启不丢；搬电脑直接整文件夹复制即可。默认端口 8765 被占用时会自动顺延到空闲端口，实际地址会记在 `logs/stdio.log` 里。
 
@@ -186,17 +188,14 @@ http://电脑局域网IP:8765
 <a id="models"></a>
 ## 🎛️ 模型与供应商配置
 
-进入「**我的 → API 配置 / 模型选择 / 供应商与付费模型 / 模型地址**」即可在页面上完成配置：
+进入「**我的 → 密钥管理 / 模型选择 / 供应商与付费模型 / 模型地址**」即可在页面上完成配置：
 
-1. **API Key 与 Base URL**：聊天、图片、视频可分别设置 Key、模型名与 Base URL；支持 `.env` 里的 `YOUCHUANG_API_KEY`（及 `_2`、`_3` 多 Key 轮询）作为服务端默认 Key。
-2. **默认 Agnes 接口地址**：推荐 `https://apihub.agnes-ai.cn/v1`（国内网络更稳定；默认文本 `agnes-3.0-flash`、图片 `agnes-image-2.5-flash`、视频 `agnes-video-2.5-flash`，以官方当前可用模型为准）。
-3. **Infistar / 第三方付费网关**：在「供应商与付费模型」里选择 `https://infistar.ai/v1` 或 `https://infistar.cc/v1`，或填入你自己的 OpenAI 兼容接口地址（如 `https://your-gateway.com/v1`）和付费 Key。模型能力表对非内置模型会先按通用视频网关参数渲染，具体首尾帧、参考音频支持情况以网关实际实现为准。
-4. **管理员权限**：涉及修改全局配置（模型、域名、水印、额度、供应商、工作区等）的写接口需要本机请求或管理员令牌；部署到公网时请在「API 配置」或 `.env` 设置强密码 `YOUCHUANG_ADMIN_PASSWORD`。
-5. **APK 后端地址**：Android 打包默认 `applicationId` 为 `cn.xioyun.youchuang`，APK 内默认连接 `http://127.0.0.1:8765`。真机 APK 要连你的服务器时，在 WebView 控制台执行：
-   ```js
-   localStorage.setItem('yc_api_origin', 'https://你的服务器域名');
-   location.reload();
-   ```
+1. **密钥管理**：聊天、图片、视频可分别添加多把 Key，支持单 Key 测试、编辑、删除和自动轮换；服务端也可通过 `.env` 的 `YOUCHUANG_API_KEY`（及 `_2`、`_3`）提供默认 Key。
+2. **模型与地址**：默认 Agnes 地址推荐 `https://apihub.agnes-ai.cn/v1`；文本、图片、视频模型名与 Base URL 均可分别填写（默认文本 `agnes-3.0-flash`、图片 `agnes-image-2.5-flash`、视频 `agnes-video-2.5-flash`，以官方当前可用模型为准）。
+3. **Infistar / 第三方付费网关**：在「供应商与付费模型」里选择 `https://infistar.ai/v1`、`https://infistar.cc/v1`，或填入你自己的 OpenAI 兼容接口地址和 Key。模型能力表对非内置模型按通用视频网关参数渲染，首尾帧与参考音频支持情况以网关实际实现为准。
+4. **管理员权限**：修改全局配置（模型、域名、水印、额度、供应商、工作区等）需要本机请求或管理员令牌；公网部署请设置强密码 `YOUCHUANG_ADMIN_PASSWORD`，并可开启 `YOUCHUANG_GLOBAL_KEY_LOCKDOWN=1`，把消耗全局 Key 的聊天、提示词、短剧解析和添加 Key 接口限制为本机或管理员调用。
+5. **接口文档保护**：设置 `YOUCHUANG_API_TOKEN`（APK 默认）或 `YOUCHUANG_DISABLE_DOCS=1` 后，`/docs`、`/redoc`、`/openapi.json` 自动关闭。
+6. **Android 独立版**：APK 内置 Python/FastAPI 后端与 FFmpeg，默认在本机 `127.0.0.1:8765` 启动，直接打开即用，无需在 WebView 控制台改地址；局域网手机浏览器访问电脑端时，直接打开电脑服务地址即可。
 
 ---
 
@@ -243,8 +242,9 @@ youchuang/
 │   ├── build_exe.ps1          # 一键打包 Windows EXE（准备 ffmpeg → 生成图标/启动画面 → PyInstaller → zip）
 │   ├── make_desktop_assets.py # 生成深色圆角应用图标与 640×360 启动画面
 │   └── ...                    # 清理旧任务、回归脚本等运维工具
-├── tests/                     # pytest 测试集（当前 361 项）
-└── scripts/ci.example.yml   # CI 模板（复制到 .github/workflows/ci.yml 启用）：pytest + 前端类型检查与构建
+├── tests/                     # pytest 测试集（390+ 项，含安全/配置/路径回归）
+├── frontend/tests/            # Node 前端回归测试（Token 注入约束与版本一致性）
+└── scripts/ci.example.yml     # CI 模板：pytest + 前端类型检查、测试与构建
 ```
 
 ---
@@ -285,30 +285,36 @@ npm run build:check  # 类型检查 + 生产构建，输出到 ../static
 ---
 
 <a id="android"></a>
-## 🤖 Android APK 打包（可选）
+## 🤖 Android APK（独立运行版）
 
-前端已集成 Capacitor（`frontend/capacitor.config.ts`），Android 工程位于 `frontend/android/`：
+安装包见 [GitHub Releases](https://github.com/Pomelo8023/youchuang/releases)。Android 包为 `youchuang-v1.2.6-arm64-release.apk`（仅 `arm64-v8a`，Android 9+）。
+
+APK 已内置 Python/FastAPI/uvicorn 后端、WebView 前端与 FFmpeg，首次启动完成初始化后在「我的 → 密钥管理」填入 Key 即可独立使用，不依赖电脑或远程服务器。Release 版已开启代码压缩、`allowBackup=false`、`usesCleartextTraffic=false`、Android Keystore 配置加密和每次启动随机生成的本机接口 Token。
+
+从源码构建（需 JDK 21、Android SDK、Node 20+）：
 
 ```bash
 cd frontend
 npm ci
-npm run build
+npm run lint
+npm run build:mobile
 npx cap sync android
 cd android
-./gradlew assembleDebug   # 或使用 Android Studio 打开构建
+./gradlew assembleRelease
 ```
 
-APK 需要能访问后端：先在控制台设置 `yc_api_origin`（见上文「模型与供应商配置」），或修改 `frontend/src/api/index.ts` 中的 `DEFAULT_LOCAL_ORIGIN` 后重新构建。
+发布签名读取 `frontend/android/keystore.properties` 与对应 keystore；两者已被 `.gitignore` 忽略，禁止提交。调试构建可使用 `./gradlew assembleDebug`。
 
 ---
 
 <a id="security"></a>
 ## 🔐 安全与隐私说明
 
-1. **绝不要上传的文件**（已在 `.gitignore` 中忽略）：`.env`、`.youchuang_config/`、`.working_dir/`、`logs/`。其中 `.youchuang_config/config.json` 以明文保存你的 API Key 和管理员密码，分享源码或备份时务必排除。
-2. **统计与外部上报**：默认不加载任何 Google Analytics 或其他埋点脚本；只有构建者主动设置 `VITE_GA_MEASUREMENT_ID` 环境变量重新构建前端时才会启用统计。模型生成请求仅发往你配置的模型接口地址。
-3. **公网安全建议**：服务端默认 `HOST=0.0.0.0` 方便局域网手机访问，如果你直接暴露到公网，请务必设置强 `YOUCHUANG_ADMIN_PASSWORD`、开启 HTTPS，并通过 Nginx 限流；非本机请求默认受限流与管理员校验保护。
-4. **上游与第三方**：模型接口与内容审核政策由对应服务商决定，请遵守其使用条款；生成内容的合规责任由使用者自行承担。
+1. **绝不要上传的文件**（已在 `.gitignore` 中忽略）：`.env`、`.youchuang_config/`、`.working_dir/`、`logs/`、`frontend/android/youchuang-release.keystore`、`frontend/android/keystore.properties`。
+2. **Key 存储方式**：Android APK 使用 Android Keystore 的 AES-256-GCM 加密整个 `.youchuang_config/config.json`；Windows/Linux/macOS 服务端以 `0600` 权限保存 JSON，仍属本机明文，请勿分享配置目录。配置文件损坏或解密失败时会自动备份为 `config.json.corrupt-*.bak`，并在修复或删除原文件前阻止覆盖写入，避免静默丢失密钥。
+3. **统计与外部上报**：默认不加载任何 Google Analytics 或其他埋点脚本；只有构建者主动设置 `VITE_GA_MEASUREMENT_ID` 环境变量重新构建前端时才会启用统计。模型生成请求仅发往你配置的模型接口地址。
+4. **公网安全建议**：服务端默认 `HOST=0.0.0.0` 方便局域网手机访问。直接暴露到公网时请设置强 `YOUCHUANG_ADMIN_PASSWORD`、开启 HTTPS、通过 Nginx 限流，并启用 `YOUCHUANG_GLOBAL_KEY_LOCKDOWN=1` 与 `YOUCHUANG_DISABLE_DOCS=1`；非本机请求默认受限流、设备额度与管理员校验保护。
+5. **上游与第三方**：模型接口与内容审核政策由对应服务商决定，请遵守其使用条款；生成内容的合规责任由使用者自行承担。
 
 ---
 

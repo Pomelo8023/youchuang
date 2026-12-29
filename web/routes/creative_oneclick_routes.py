@@ -216,7 +216,8 @@ async def _call_chat_with_retry(system_prompt: str, user_prompt: str, max_tokens
 @router.post("/api/creative/parse-story")
 async def parse_story(request: Request):
     """故事 → 角色/场景/分镜 解析。"""
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("creative_parse_story", client_ip(request), 30, 300, "解析过于频繁，请稍后再试")
     try:
         data = await request.json()
@@ -258,7 +259,8 @@ async def parse_story(request: Request):
 @router.post("/api/creative/generate-assets")
 async def generate_assets(request: Request):
     """角色/场景 → 自动生成参考图（串行生成，避免 2G 服务器压力）。"""
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("creative_gen_assets", client_ip(request), 20, 300, "素材生成过于频繁，请稍后再试")
     try:
         data = await request.json()

@@ -98,10 +98,37 @@ def test_load_settings_missing_file_returns_defaults(conf_file):
     assert s == AppSettings()
 
 
-def test_load_settings_corrupt_json_raises(conf_file, tmp_path):
+def test_load_settings_corrupt_json_backs_up_and_locks_writes(conf_file, tmp_path):
+    """配置损坏时只读回退，但必须备份原文件并禁止覆盖写入。"""
     (tmp_path / "config.json").write_text("{broken", encoding="utf-8")
-    with pytest.raises(json.JSONDecodeError):
-        config.load_settings()
+
+    assert config.load_config() == {}
+    assert config.load_settings() == AppSettings()
+
+    backups = list(tmp_path.glob("config.json.corrupt-*.bak"))
+    assert len(backups) == 1
+    assert backups[0].read_text(encoding="utf-8") == "{broken"
+
+    with pytest.raises(config.ConfigCorruptError):
+        config.save_config({"api_key": "new-key"})
+    assert (tmp_path / "config.json").read_text(encoding="utf-8") == "{broken"
+
+
+def test_load_settings_non_object_json_is_treated_as_corrupt(conf_file, tmp_path):
+    (tmp_path / "config.json").write_text("[1, 2, 3]", encoding="utf-8")
+    assert config.load_config() == {}
+    backups = list(tmp_path.glob("config.json.corrupt-*.bak"))
+    assert len(backups) == 1
+    with pytest.raises(config.ConfigCorruptError):
+        config.save_config({"api_key": "x"})
+
+
+def test_load_settings_recovers_after_corrupt_file_removed(conf_file, tmp_path):
+    (tmp_path / "config.json").write_text("{broken", encoding="utf-8")
+    assert config.load_config() == {}
+    (tmp_path / "config.json").unlink()
+    config.save_config({"api_key": "recovered"})
+    assert config.load_settings().api_key == "recovered"
 
 
 def test_get_api_key_uses_settings(conf_file, monkeypatch):

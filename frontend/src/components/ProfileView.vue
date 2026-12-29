@@ -179,7 +179,7 @@
       </div>
     </div>
 
-    <div class="yc-profile-version">柚创 v1.2.5 · Pomelo</div>
+    <div class="yc-profile-version">柚创 v1.2.6 · Pomelo</div>
 
     <ProfileTaskOverlays
       :show-video-manager="showVideoManager"
@@ -606,7 +606,7 @@
               </div>
               <div class="yc-config-field">
                 <label>密码</label>
-                <input v-model="registerPassword" type="password" placeholder="至少 4 位">
+                <input v-model="registerPassword" type="password" placeholder="至少 8 位">
               </div>
               <button type="button" class="yc-config-save" @click="handleRegister">注册</button>
             </div>

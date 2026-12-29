@@ -439,7 +439,8 @@ async def update_key_pool_entry(request: Request):
 @router.post("/api/config/user-key")
 async def add_user_key_endpoint(request: Request):
     """添加用户 Key 到密钥池（本地直接保存，不因网络校验失败而丢 Key）。"""
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_global_key_access, require_rate_limit
+    require_global_key_access(request)
     require_rate_limit("add_user_key", client_ip(request), 20, 3600, "添加 Key 过于频繁，请稍后再试")
     data = await _read_key_payload(request)
     key_type = str(data.get("type") or "").strip().lower()

@@ -8,8 +8,15 @@ import os
 import sys
 import threading
 import uuid
+from datetime import datetime
 
 _CONFIG_LOCK = threading.RLock()
+# 损坏配置文件 -> 已生成的备份路径；存在时禁止 save_config 覆盖原文件，避免静默丢 Key
+_CORRUPT_CONFIG_BACKUPS: dict[str, str] = {}
+
+
+class ConfigCorruptError(RuntimeError):
+    """配置文件损坏或无法解密；已备份原文件，禁止直接覆盖写入。"""
 
 from core import pydantic_compat  # noqa: F401
 from models.task import AudioConfig, SubtitleConfig, SubtitleStyle
@@ -540,6 +547,43 @@ def _ensure_config_dir():
         pass
 
 
+def _config_path_key() -> str:
+    return os.path.abspath(CONFIG_FILE)
+
+
+def _mark_config_corrupt(reason: str) -> str:
+    """备份损坏配置并记住状态；同一进程内不会重复备份同一路径。"""
+    key = _config_path_key()
+    if key in _CORRUPT_CONFIG_BACKUPS:
+        return _CORRUPT_CONFIG_BACKUPS[key]
+    backup_path = ""
+    try:
+        if os.path.exists(CONFIG_FILE):
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            backup_path = f"{CONFIG_FILE}.corrupt-{stamp}-{uuid.uuid4().hex[:6]}.bak"
+            with open(CONFIG_FILE, "rb") as src, open(backup_path, "wb") as dst:
+                dst.write(src.read())
+            try:
+                os.chmod(backup_path, 0o600)
+            except OSError:
+                pass
+    except Exception as e:
+        logger.error(f"[配置] 备份损坏配置失败: {e}")
+    _CORRUPT_CONFIG_BACKUPS[key] = backup_path
+    logger.error(
+        f"[配置] config.json {reason}，已按空配置运行并锁定写入；"
+        f"原文件保留，备份: {backup_path or '备份失败'}。修复或删除原文件后可恢复写入。"
+    )
+    return backup_path
+
+
+def _clear_corrupt_flag_if_healthy():
+    """如果损坏文件已被用户修复/删除，解除写入锁定。"""
+    key = _config_path_key()
+    if key in _CORRUPT_CONFIG_BACKUPS and not os.path.exists(CONFIG_FILE):
+        _CORRUPT_CONFIG_BACKUPS.pop(key, None)
+
+
 def load_config() -> dict:
     _ensure_config_dir()
     if os.path.exists(CONFIG_FILE):
@@ -547,28 +591,41 @@ def load_config() -> dict:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if not isinstance(data, dict):
-                return {}
+                raise ValueError("配置根节点不是 JSON 对象")
             if data.get("__yc_enc__"):
                 cls = _secure_store_cls()
                 if cls is None:
-                    logger.error("[配置] 当前环境无法解密 Android 加密配置")
-                    return {}
+                    raise RuntimeError("当前环境无法解密 Android 加密配置")
                 plain = str(cls.decrypt(str(data.get("data", ""))))
                 decoded = json.loads(plain)
-                return decoded if isinstance(decoded, dict) else {}
+                if not isinstance(decoded, dict):
+                    raise ValueError("加密配置内容不是 JSON 对象")
+                _CORRUPT_CONFIG_BACKUPS.pop(_config_path_key(), None)
+                return decoded
+            _CORRUPT_CONFIG_BACKUPS.pop(_config_path_key(), None)
             return data
-        except json.JSONDecodeError:
-            logger.error("[配置] config.json 格式损坏，临时按空配置读取（请检查备份恢复）")
+        except json.JSONDecodeError as e:
+            _mark_config_corrupt(f"JSON 格式损坏（{e.msg}）")
             return {}
         except Exception as e:
-            logger.error(f"[配置] 读取/解密 config.json 失败: {e}")
+            _mark_config_corrupt(f"读取/解密失败（{e}）")
             return {}
+    _clear_corrupt_flag_if_healthy()
     return {}
 
 
 def save_config(config: dict):
     with _CONFIG_LOCK:
         _ensure_config_dir()
+        corrupt_key = _config_path_key()
+        if corrupt_key in _CORRUPT_CONFIG_BACKUPS:
+            if os.path.exists(CONFIG_FILE):
+                backup = _CORRUPT_CONFIG_BACKUPS.get(corrupt_key) or "未生成备份"
+                raise ConfigCorruptError(
+                    "配置文件损坏或无法解密，已阻止覆盖以防丢失密钥。"
+                    f"请修复或删除原文件后重试（备份：{backup}）。"
+                )
+            _CORRUPT_CONFIG_BACKUPS.pop(corrupt_key, None)
         tmp_path = f"{CONFIG_FILE}.{uuid.uuid4().hex}.tmp"
         try:
             payload = config

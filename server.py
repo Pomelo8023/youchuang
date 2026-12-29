@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from core.audio.voices import load_voice_catalog
+from core.config import ConfigCorruptError
 from web import app_state
 from web.app_state import init_runtime_state
 from web.routes import (
@@ -224,6 +225,12 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
 
 
+async def config_corrupt_exception_handler(request: Request, exc: ConfigCorruptError):
+    """配置损坏时返回可理解提示，避免前端只看到通用 500。"""
+    logger.error(f"[配置] 阻止覆盖损坏配置: {exc}")
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_runtime_state()
@@ -321,11 +328,18 @@ async def lifespan(app: FastAPI):
         logger.info("[Shutdown] 定时清理任务已停止")
 
 
+_docs_disabled = bool(
+    (os.environ.get("YOUCHUANG_API_TOKEN") or "").strip()
+    or (os.environ.get("YOUCHUANG_DISABLE_DOCS") or "").strip().lower() in ("1", "true", "yes", "on")
+)
 app = FastAPI(
     title="柚创",
     description="有温度的 AI 视频创作伙伴",
-    version="1.2.5",
+    version="1.2.6",
     lifespan=lifespan,
+    docs_url=None if _docs_disabled else "/docs",
+    redoc_url=None if _docs_disabled else "/redoc",
+    openapi_url=None if _docs_disabled else "/openapi.json",
 )
 
 # ============================================================
@@ -375,6 +389,7 @@ app.add_middleware(OriginGuardMiddleware)
 # ============================================================
 app.add_exception_handler(Exception, global_exception_handler)
 app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(ConfigCorruptError, config_corrupt_exception_handler)
 
 
 from core.config import _PROJECT_ROOT
@@ -415,7 +430,7 @@ async def health_check():
         "ok": True,
         "status": "ok",
         "timestamp": time.time(),
-        "version": "1.2.5",
+        "version": "1.2.6",
         "service": "柚创 AI 视频生成器"
     }
 

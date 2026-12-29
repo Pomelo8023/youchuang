@@ -214,6 +214,23 @@ def require_local_or_admin(request: Request) -> None:
         raise HTTPException(status_code=401, detail="管理员权限不足，请先验证管理员密码")
 
 
+def global_key_lockdown_enabled() -> bool:
+    """公网高安全模式：开启后，消耗全局 Key 的文本/素材接口仅允许本机或管理员调用。"""
+    return (os.environ.get("YOUCHUANG_GLOBAL_KEY_LOCKDOWN") or "").strip().lower() in (
+        "1", "true", "yes", "on",
+    )
+
+
+def require_global_key_access(request: Request) -> None:
+    """为消耗全局 API Key 的接口提供可选的公网锁定。
+
+    默认关闭以保留局域网/家庭共享体验；公网部署设置
+    YOUCHUANG_GLOBAL_KEY_LOCKDOWN=1 后，仅本机或管理员令牌可调用。
+    """
+    if global_key_lockdown_enabled():
+        require_local_or_admin(request)
+
+
 def get_request_username(request: Request) -> str:
     """解析 Authorization Bearer 中的登录用户名；未登录/过期返回空字符串。"""
     auth = request.headers.get("authorization") or ""

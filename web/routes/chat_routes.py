@@ -87,7 +87,8 @@ def _detect_intent(text: str) -> dict:
 
 @router.post("/api/chat/auto-create")
 async def chat_auto_create(request: Request):
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("chat_auto_create", client_ip(request), 30, 300, "操作过于频繁，请稍后再试")
     api_key = get_api_key()
     if not api_key:
@@ -157,7 +158,8 @@ async def chat_auto_create(request: Request):
 
 @router.post("/api/prompt/enhance")
 async def enhance_prompt(request: Request):
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("prompt_enhance", client_ip(request), 30, 300, "操作过于频繁，请稍后再试")
     api_key = get_api_key()
     if not api_key:
@@ -244,7 +246,8 @@ def _get_xiaoyou_prompt() -> str:
 
 @router.post("/api/chat")
 async def chat(request: Request):
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("chat", client_ip(request), 30, 60, "对话请求太频繁，请稍等片刻再试")
     api_key = get_api_key()
     if not api_key:
@@ -303,7 +306,8 @@ async def chat(request: Request):
 
 @router.post("/api/prompt/optimize-video")
 async def optimize_video_prompt(request: Request):
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("prompt_opt_video", client_ip(request), 30, 300, "操作过于频繁，请稍后再试")
     api_key = get_api_key()
     if not api_key:
@@ -341,7 +345,8 @@ async def optimize_video_prompt(request: Request):
 
 @router.post("/api/prompt/optimize-image")
 async def optimize_image_prompt(request: Request):
-    from web.security import client_ip, require_rate_limit
+    from web.security import client_ip, require_rate_limit, require_global_key_access
+    require_global_key_access(request)
     require_rate_limit("prompt_opt_img", client_ip(request), 30, 300, "操作过于频繁，请稍后再试")
     api_key = get_api_key()
     if not api_key:

@@ -1,14 +1,17 @@
 {
   "name": "youchuang-video-generator-frontend",
   "private": true,
-  "version": "1.2.5",
+  "version": "1.2.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "node -e \"require('fs').rmSync('../static/assets',{recursive:true,force:true})\" && vite build",
     "build:check": "node -e \"require('fs').rmSync('../static/assets',{recursive:true,force:true})\" && vue-tsc --noEmit && vite build",
     "build:mobile": "vite build --mode mobile",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "npm run typecheck && npm run test"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.1",
