@@ -281,7 +281,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useToast } from '../composables/useToast'
 import * as api from '../api'
-import { API_ORIGIN } from '../api'
+import { API_ORIGIN, apiFetch } from '../api'
 
 const { showToast } = useToast()
 
@@ -548,7 +548,7 @@ async function handleGenerateAssets() {
 async function urlToBlobUrl(url: string): Promise<string> {
   try {
     const full = url.startsWith('http') ? url : API_ORIGIN + url
-    const res = await fetch(full)
+    const res = await apiFetch(full)
     const blob = await res.blob()
     return URL.createObjectURL(blob)
   } catch {

@@ -661,7 +661,7 @@ async function handleSend() {
         progressMsg.done = true
         progressMsg.failed = false
         progressMsg.result_type = 'image'
-        progressMsg.result_url = `${api.API_BASE}/image/${taskId}`
+        progressMsg.result_url = api.resolveApiUrl(`/api/image/${taskId}`)
       } else {
         progressMsg.content = '已提交，正在连接模型…'
       }
@@ -745,7 +745,7 @@ function startProgressPolling(taskId: string, msgId: string) {
         msg.failed = false
         msg.paused = false
         msg.result_type = isImage ? 'image' : 'video'
-        msg.result_url = `${api.API_BASE}/${isImage ? 'image' : 'video'}/${taskId}`
+        msg.result_url = api.resolveApiUrl(`/api/${isImage ? 'image' : 'video'}/${taskId}`)
         clearInterval(progressTimers[msgId])
         saveSession()
         scrollToBottom()

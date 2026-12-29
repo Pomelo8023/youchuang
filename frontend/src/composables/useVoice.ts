@@ -115,10 +115,10 @@ async function previewVoice(id: string) {
   stopVoicePreview()
   const v = voiceIndex.value[id]
   const text = v ? v.preview_text : ''
-  const url = `/api/voices/preview?voice=${encodeURIComponent(id)}&text=${encodeURIComponent(text)}`
+  const url = api.resolveApiUrl(`/api/voices/preview?voice=${encodeURIComponent(id)}&text=${encodeURIComponent(text)}`)
   playingId.value = id
   try {
-    const r = await fetch(url)
+    const r = await api.apiFetch(url)
     if (!r.ok) throw new Error('preview failed')
     const blob = await r.blob()
     const audioUrl = URL.createObjectURL(blob)
