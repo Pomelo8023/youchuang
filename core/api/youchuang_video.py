@@ -594,6 +594,9 @@ class YouchuangVideoAPI:
         }
         attempt = 0
         max_attempts = max(1, int(self.max_retries or 5))
+        from core.cost import log_cost_event, estimate_video_cost
+        _dur = payload.get("duration", 5) if isinstance(payload, dict) else 5
+        _est = estimate_video_cost(self.model, _dur)
         while attempt < max_attempts:
             self._check_interrupts(allow_switch=False)
             try:
@@ -604,6 +607,7 @@ class YouchuangVideoAPI:
                     timeout=90,
                 )
             except (requests.exceptions.RequestException, asyncio.TimeoutError) as e:
+                log_cost_event("", "video", self.model, _dur, _est, attempt + 1, "failed", str(e)[:120])
                 if attempt >= max_attempts - 1:
                     if is_network_infra_error(e):
                         friendly = describe_network_error(e)
@@ -617,6 +621,9 @@ class YouchuangVideoAPI:
 
             if resp.status_code == 200:
                 video_id = self._extract_video_id(resp)
+                log_cost_event("", "video", self.model, _dur, _est, attempt + 1,
+                               "submitted" if video_id else "failed",
+                               "" if video_id else "no task id")
                 if video_id:
                     self._notify_status(f"已提交到外部模型网关（{self.model}），开始生成…")
                     return video_id
@@ -629,6 +636,8 @@ class YouchuangVideoAPI:
             except Exception:
                 code, message = "", (resp.text or "")[:300]
             rule = classify_upstream_error(resp.status_code, code, message)
+            log_cost_event("", "video", self.model, _dur, _est, attempt + 1, "failed",
+                           f"HTTP {resp.status_code} {code} {message[:100]}")
             logger.warning(
                 f"[YouchuangVideo] external gateway HTTP {resp.status_code} "
                 f"code={code!r} retryable={rule.retryable} ({rule.reason})"

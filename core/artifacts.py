@@ -686,7 +686,8 @@ _DEFAULT_PROTECT_STATUSES = {StepStatus.RUNNING, StepStatus.QUEUED, StepStatus.P
 
 def sweep_stale_tasks(age_days: int = 7,
                       protect_statuses: Optional[set] = None,
-                      exclude_names: Optional[set] = None) -> dict:
+                      exclude_names: Optional[set] = None,
+                      pending_grace_days: int = 30) -> dict:
     """扫描并清理僵尸任务目录（状态文件超龄且任务非活跃）。
 
     清理条件（全部满足才删除）：
@@ -736,15 +737,21 @@ def sweep_stale_tasks(age_days: int = 7,
         except (OSError, json.JSONDecodeError):
             errors.append(f"{name}: task_state.json 无法解析")
             continue
-        if status_str in {s.value for s in protect}:
-            protected.append(name)
-            continue
         try:
             mtime = os.path.getmtime(task_file)
         except OSError:
             errors.append(f"{name}: 无法读取 task_state.json 修改时间")
             continue
-        if mtime > cutoff:
+        if status_str in {s.value for s in protect}:
+            # PENDING 不再永久保护：超过 age_days + pending_grace_days 的遗留任务允许清理，
+            # 避免历史 bug 或异常中断留下的 pending 任务永久占用磁盘。
+            if status_str != StepStatus.PENDING.value or pending_grace_days is None:
+                protected.append(name)
+                continue
+            if mtime > cutoff - max(0, int(pending_grace_days)) * 86400:
+                protected.append(name)
+                continue
+        elif mtime > cutoff:
             protected.append(name)  # 未超龄，保留
             continue
         # 路径穿越防护：任务目录 realpath 必须位于工作区内
@@ -759,6 +766,42 @@ def sweep_stale_tasks(age_days: int = 7,
             errors.append(f"{name}: 删除失败 ({e})")
 
     return {"swept": swept, "protected": protected, "errors": errors}
+
+
+def sweep_stale_uploads(age_days: int = 30) -> dict:
+    """清理工作区 uploads/ 下超过保留期的旧上传文件。
+
+    只处理 uploads 目录内的普通文件（跳过符号链接与目录），并校验 realpath 不逃逸；
+    返回 {"swept": [文件名], "kept": int, "errors": [描述]}。
+    """
+    upload_dir = os.path.join(get_working_dir(), "uploads")
+    swept: list[str] = []
+    errors: list[str] = []
+    kept = 0
+    if not os.path.isdir(upload_dir):
+        return {"swept": swept, "kept": kept, "errors": errors}
+    real_root = os.path.realpath(upload_dir)
+    cutoff = time.time() - max(0, age_days) * 86400
+    try:
+        entries = sorted(os.scandir(upload_dir), key=lambda e: e.name)
+    except OSError as e:
+        return {"swept": swept, "kept": kept, "errors": [f"读取 uploads 失败: {e}"]}
+    for entry in entries:
+        try:
+            if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                continue
+            real_path = os.path.realpath(entry.path)
+            if not real_path.startswith(real_root + os.sep):
+                errors.append(f"{entry.name}: 路径逃逸 uploads，跳过")
+                continue
+            if entry.stat(follow_symlinks=False).st_mtime > cutoff:
+                kept += 1
+                continue
+            os.remove(entry.path)
+            swept.append(entry.name)
+        except OSError as e:
+            errors.append(f"{entry.name}: 删除失败 ({e})")
+    return {"swept": swept, "kept": kept, "errors": errors}
 
 
 # ═══════════════════════════════════════════════════════════════

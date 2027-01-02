@@ -132,6 +132,8 @@ class YouchuangImageAPI:
         headers = {"Authorization": f"Bearer {ext_key}"}
         attempt = 0
         last_err: Optional[Exception] = None
+        from core.cost import log_cost_event, price_per_image
+        est_cost = price_per_image(model)
         while attempt < max(1, max_retries):
             try:
                 if reference_image_paths:
@@ -158,6 +160,7 @@ class YouchuangImageAPI:
                     if not data_list:
                         raise RuntimeError("第三方图片网关没有返回图片数据")
                     url = data_list[0].get("url", "")
+                    log_cost_event("", "image", model, 1, est_cost, attempt + 1, "submitted")
                     if url:
                         return ImageOutput(fmt="url", ext="png", data=url)
                     b64_data = data_list[0].get("b64_json", "")
@@ -173,15 +176,19 @@ class YouchuangImageAPI:
                     "[YouchuangImage] external gateway HTTP %s: %s",
                     resp.status_code, message[:200],
                 )
+                log_cost_event("", "image", model, 1, est_cost, attempt + 1, "failed",
+                               f"HTTP {resp.status_code} {message[:120]}")
                 if resp.status_code in (400, 401, 403, 404, 422):
                     raise RuntimeError(f"第三方图片网关请求失败（HTTP {resp.status_code}）：{message[:200]}")
                 last_err = RuntimeError(f"第三方图片网关暂时不可用（HTTP {resp.status_code}）")
             except (requests.ConnectionError, requests.Timeout, asyncio.TimeoutError) as e:
                 last_err = e
+                log_cost_event("", "image", model, 1, est_cost, attempt + 1, "failed", str(e)[:120])
             except RuntimeError as e:
                 if "HTTP 4" in str(e):
                     raise
                 last_err = e
+                log_cost_event("", "image", model, 1, est_cost, attempt + 1, "failed", str(e)[:120])
             attempt += 1
             if attempt < max_retries:
                 delay = retry_base_delay * attempt

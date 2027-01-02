@@ -289,12 +289,17 @@ async def lifespan(app: FastAPI):
         ("YOUCHUANG_SWEEP_AGE_DAYS", "AGNES_SWEEP_AGE_DAYS"), 1, 1, 365
     )
     sweep_interval_hours = _safe_int_env(("YOUCHUANG_SWEEP_INTERVAL_HOURS",), 1, 1, 720)
+    upload_ttl_days = _safe_int_env(("YOUCHUANG_UPLOAD_TTL_DAYS",), 30, 1, 3650)
     try:
-        from core.artifacts import sweep_stale_tasks
+        from core.artifacts import sweep_stale_tasks, sweep_stale_uploads
         result = await asyncio.to_thread(
             sweep_stale_tasks, age_days=sweep_age_days, exclude_names=_active_exclude_names()
         )
-        logger.info(f"[Startup] Stale task sweep: swept={result['swept']}, protected={len(result['protected'])}")
+        upload_result = await asyncio.to_thread(sweep_stale_uploads, age_days=upload_ttl_days)
+        logger.info(
+            f"[Startup] Stale task sweep: swept={result['swept']}, protected={len(result['protected'])}; "
+            f"uploads swept={len(upload_result['swept'])}, kept={upload_result['kept']}"
+        )
     except Exception as e:
         logger.warning(f"[Startup] Stale task sweep failed ({e})")
 
@@ -303,12 +308,15 @@ async def lifespan(app: FastAPI):
         while True:
             await asyncio.sleep(sweep_interval_hours * 3600)
             try:
-                from core.artifacts import sweep_stale_tasks
+                from core.artifacts import sweep_stale_tasks, sweep_stale_uploads
                 result = await asyncio.to_thread(
                     sweep_stale_tasks, age_days=sweep_age_days, exclude_names=_active_exclude_names()
                 )
+                upload_result = await asyncio.to_thread(sweep_stale_uploads, age_days=upload_ttl_days)
                 if result.get('swept'):
                     logger.info(f"[定时清理] 清理了 {result['swept']} 个过期任务目录")
+                if upload_result.get('swept'):
+                    logger.info(f"[定时清理] 清理了 {len(upload_result['swept'])} 个过期上传文件")
             except asyncio.CancelledError:
                 raise
             except Exception as e:
@@ -335,7 +343,7 @@ _docs_disabled = bool(
 app = FastAPI(
     title="柚创",
     description="有温度的 AI 视频创作伙伴",
-    version="1.2.8",
+    version="1.3.0",
     lifespan=lifespan,
     docs_url=None if _docs_disabled else "/docs",
     redoc_url=None if _docs_disabled else "/redoc",
@@ -430,7 +438,7 @@ async def health_check():
         "ok": True,
         "status": "ok",
         "timestamp": time.time(),
-        "version": "1.2.8",
+        "version": "1.3.0",
         "service": "柚创 AI 视频生成器"
     }
 
@@ -462,7 +470,7 @@ app.include_router(usage_routes.router)
 if __name__ == "__main__":
     import uvicorn
 
-    _HOST = os.environ.get("HOST", "0.0.0.0")
+    _HOST = os.environ.get("HOST", "127.0.0.1")
     _PORT = int(os.environ.get("PORT", "8765"))
     config = uvicorn.Config(app, host=_HOST, port=_PORT, log_level="info")
     server = uvicorn.Server(config)

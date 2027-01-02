@@ -272,7 +272,8 @@ class TestRealBugs:
         url2 = r2.json()["character_images"]["小明"]
         assert url2.startswith("/api/uploads/")
         # 第二次命中缓存：返回文件应真实存在于上传目录，且不再调用图片生成
-        assert (upload_dir / os.path.basename(url2)).is_file()
+        from urllib.parse import urlparse
+        assert (upload_dir / os.path.basename(urlparse(url2).path)).is_file()
         assert len(calls) == 1
         cached = list((config_dir / "creative_assets").glob("char_*.png"))
         assert len(cached) == 1

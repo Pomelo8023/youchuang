@@ -366,7 +366,11 @@ async def generate_assets(request: Request):
 
     # 转为可访问 URL
     def _to_url(path: str) -> str:
-        return f"/api/uploads/{os.path.basename(path)}" if path else ""
+        if not path:
+            return ""
+        from web.security import with_upload_token
+        fname = os.path.basename(path)
+        return with_upload_token(f"/api/uploads/{fname}", fname)
 
     return {
         "ok": True,
@@ -376,11 +380,17 @@ async def generate_assets(request: Request):
 
 
 @router.get("/api/uploads/{filename}")
-async def get_uploaded_file(filename: str):
-    """按文件名访问上传目录中的文件（自动生成的角色/场景图）。"""
+async def get_uploaded_file(filename: str, request: Request):
+    """按文件名访问上传目录中的文件（自动生成的角色/场景图）。
+
+    非本机请求必须携带生成接口下发的短时签名 st，避免上传图片被匿名直链访问。
+    """
     from fastapi.responses import FileResponse
+    from web.security import is_admin_request, is_local_client, verify_upload_token
     if not filename or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="非法文件名")
+    if not (is_local_client(request) or is_admin_request(request) or verify_upload_token(filename, request.query_params.get("st", ""))):
+        raise HTTPException(status_code=403, detail="上传文件访问凭据无效或已过期")
     path = os.path.join(helpers.get_upload_dir(), filename)
     if not os.path.exists(path) or not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="文件不存在")

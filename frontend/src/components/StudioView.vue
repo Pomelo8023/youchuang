@@ -69,6 +69,9 @@
           <span class="yc-video-model-desc">当前使用设置页选择的第三方模型（{{ paidVideoModel }}），直接提交到付费网关，不参与 Agnes 2.0 / 2.5 排队调度。</span>
         </div>
         <p class="yc-video-model-note">{{ videoCaps.notes || '按当前模型能力显示可用参数，可随时在「设置 → 供应商与付费模型」切换回免费模型。' }}</p>
+        <p v-if="videoCaps.price_per_second !== null && videoCaps.price_per_second !== undefined" class="yc-video-model-note">
+          参考价：{{ videoCaps.price_per_second > 0 ? `¥${videoCaps.price_per_second}/秒` : '免费' }}（仅估算，实际以供应商账单为准）
+        </p>
       </template>
       <template v-else>
       <div class="yc-video-model-head">
@@ -327,7 +330,16 @@
               <span class="yc-creative-scene-title">场景 {{ idx + 1 }}</span>
               <button v-if="creativeForm.scenes.length > 1" type="button" class="yc-creative-scene-remove" @click="removeCreativeScene(idx)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
-            <textarea v-model="scene.prompt" rows="3" :placeholder="`描述场景 ${idx + 1} 的内容`"></textarea>
+            <textarea v-model="scene.action" rows="3" :placeholder="`描述场景 ${idx + 1} 的画面动作、主体与环境`"></textarea>
+            <details class="yc-shot-card">
+              <summary>分镜卡（可选：景别 / 运镜 / 台词 / 负向约束）</summary>
+              <div class="yc-shot-card-grid">
+                <input v-model="scene.shotSize" type="text" maxlength="40" placeholder="景别，如：中景 / 近景 / 特写">
+                <input v-model="scene.camera" type="text" maxlength="60" placeholder="运镜，如：缓慢推进 / 手持跟拍">
+                <input v-model="scene.dialogue" type="text" maxlength="120" placeholder="台词/对白（可选）">
+                <input v-model="scene.negative" type="text" maxlength="120" placeholder="负向约束，如：不要变形、不要多余手指">
+              </div>
+            </details>
             <button type="button" class="yc-upload-btn yc-upload-btn--small" @click="openCreativeSceneImagePicker(idx)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               上传场景参考图
@@ -462,7 +474,7 @@ const currentPromptForActiveMode = computed<string>(() => {
     case 'i2v': return i2vForm.prompt
     case 'keyframe': return keyframeForm.prompt
     case 'multiref': return multirefForm.prompt
-    case 'creative': return creativeForm.scenes[0]?.prompt || ''
+    case 'creative': return creativeForm.scenes[0] ? scenePromptText(creativeForm.scenes[0]) : ''
     default: return ''
   }
 })
@@ -475,7 +487,7 @@ function applyPreset(preset: any) {
     case 'i2v': i2vForm.prompt = prompt; break
     case 'keyframe': keyframeForm.prompt = prompt; break
     case 'multiref': multirefForm.prompt = prompt; break
-    case 'creative': if (creativeForm.scenes[0]) creativeForm.scenes[0].prompt = prompt; break
+    case 'creative': if (creativeForm.scenes[0]) creativeForm.scenes[0].action = prompt; break
   }
   showToast('已应用风格预设：' + (preset.name || preset.id))
 }
@@ -557,13 +569,32 @@ const multirefForm = reactive({
   style: getSavedStyle(),
 })
 
+type CreativeScene = {
+  action: string
+  shotSize: string
+  camera: string
+  dialogue: string
+  negative: string
+  image: File | null
+}
+
+function newCreativeScene(): CreativeScene {
+  return { action: '', shotSize: '', camera: '', dialogue: '', negative: '', image: null }
+}
+
+function scenePromptText(scene: CreativeScene): string {
+  const parts: string[] = []
+  if (scene.action?.trim()) parts.push(scene.action.trim())
+  if (scene.shotSize?.trim()) parts.push(`景别：${scene.shotSize.trim()}`)
+  if (scene.camera?.trim()) parts.push(`运镜：${scene.camera.trim()}`)
+  if (scene.dialogue?.trim()) parts.push(`台词：${scene.dialogue.trim()}`)
+  if (scene.negative?.trim()) parts.push(`避免出现：${scene.negative.trim()}`)
+  return parts.join('；')
+}
+
 const creativeForm = reactive({
   sceneCount: 3,
-  scenes: [
-    { prompt: '', image: null as File | null },
-    { prompt: '', image: null as File | null },
-    { prompt: '', image: null as File | null },
-  ],
+  scenes: [newCreativeScene(), newCreativeScene(), newCreativeScene()],
   resolution: '9:16',
   duration: 5,
   style: getSavedStyle(),
@@ -592,6 +623,7 @@ const videoCaps = ref<any>({
   ratios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
   supports: {},
   notes: '',
+  price_per_second: null as number | null,
 })
 
 const isVideoMode = computed(() => ['simple', 'i2v', 'keyframe', 'multiref', 'creative'].includes(activeMode.value))
@@ -770,7 +802,7 @@ function syncCreativeScenes() {
   const count = Math.min(Math.max(creativeForm.sceneCount || 1, 1), 10)
   creativeForm.sceneCount = count
   while (creativeForm.scenes.length < count) {
-    creativeForm.scenes.push({ prompt: '', image: null })
+    creativeForm.scenes.push(newCreativeScene())
   }
   while (creativeForm.scenes.length > count) {
     const removed = creativeForm.scenes.pop()
@@ -810,7 +842,7 @@ function handleCreativeSceneImage(event: Event, idx: number) {
 }
 
 function hasCreativePrompt(): boolean {
-  return creativeForm.scenes.some(s => s.prompt.trim().length > 0)
+  return creativeForm.scenes.some(s => scenePromptText(s).length > 0)
 }
 
 const runningTasks = computed(() => (tasks.value || []).filter(t => t.status === 'running' || t.status === 'queued'))
@@ -1070,6 +1102,11 @@ function handleKeyframeLast(event: Event) {
   input.value = ''
 }
 
+const maxMultiRefImages = computed(() => {
+  const n = Number(videoCaps.value?.supports?.max_reference_images ?? 5)
+  return Math.min(Math.max(Number.isFinite(n) ? n : 5, 2), 10)
+})
+
 function handleMultiRefImages(event: Event) {
   const input = event.target as HTMLInputElement
   const files = input.files ? Array.from(input.files) : []
@@ -1080,9 +1117,10 @@ function handleMultiRefImages(event: Event) {
     }
     return true
   })
+  const limit = maxMultiRefImages.value
   const combined = [...multirefForm.images, ...validFiles]
-  multirefForm.images = combined.slice(0, 5)
-  if (combined.length > 5) showToast('最多上传 5 张参考图', 2000)
+  multirefForm.images = combined.slice(0, limit)
+  if (combined.length > limit) showToast(`当前模型最多上传 ${limit} 张参考图`, 2000)
   input.value = ''
 }
 
@@ -1095,7 +1133,7 @@ function fillTag(tag: string) {
   else if (activeMode.value === 'creative') {
     if (creativeForm.scenes.length > 0) {
       const lastIdx = creativeForm.scenes.length - 1
-      creativeForm.scenes[lastIdx].prompt = creativeForm.scenes[lastIdx].prompt ? creativeForm.scenes[lastIdx].prompt + ' ' + tag : tag
+      creativeForm.scenes[lastIdx].action = creativeForm.scenes[lastIdx].action ? creativeForm.scenes[lastIdx].action + ' ' + tag : tag
     }
   }
 }
@@ -1296,7 +1334,7 @@ async function submitCreative() {
   try {
     const size = getResolutionSize(creativeForm.resolution)
     const form = new FormData()
-    const scenePrompts = creativeForm.scenes.map(s => s.prompt.trim()).filter(p => p.length > 0)
+    const scenePrompts = creativeForm.scenes.map(s => scenePromptText(s)).filter(p => p.length > 0)
     const ideaText = scenePrompts.join('\n\n')
     form.append('idea', ideaText)
     form.append('scene_count', String(creativeForm.sceneCount))
@@ -1673,4 +1711,40 @@ onUnmounted(() => {
   border-radius: 12px; padding: 10px 12px;
 }
 .yc-video-model-note { margin: 8px 2px 0; font-size: 12px; line-height: 1.5; color: var(--yc-text-tertiary); }
+
+/* 结构化分镜卡（创意长视频） */
+.yc-shot-card {
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.yc-shot-card > summary {
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.78;
+  user-select: none;
+}
+.yc-shot-card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.yc-shot-card-grid input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.2);
+  color: inherit;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+@media (max-width: 420px) {
+  .yc-shot-card-grid { grid-template-columns: 1fr; }
+}
+
 </style>

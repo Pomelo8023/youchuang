@@ -62,6 +62,12 @@ class TaskManager:
         self._ensure_dir()
         self._state = state
         self._state.task_id = self.task_id
+        try:
+            import time as _time
+            if not getattr(self._state, "created_at", 0):
+                self._state.created_at = _time.time()
+        except Exception:
+            pass
         self._save()
         logger.info(f"[TaskManager] Created task {self.task_id}, type={self._state.task_type}")
         return self._state
@@ -182,6 +188,15 @@ class TaskManager:
                             for p in value
                         ]
                     setattr(self._state, key, value)
+            # 终态时自动记录完成时间，供观测指标计算任务耗时
+            try:
+                import time as _time
+                status_val = getattr(self._state, "status", None)
+                status_str = getattr(status_val, "value", str(status_val or ""))
+                if status_str in ("completed", "failed") and not getattr(self._state, "finished_at", 0):
+                    self._state.finished_at = _time.time()
+            except Exception:
+                pass
             self._save()
 
     def get_state(self) -> Optional[BaseTaskState]:

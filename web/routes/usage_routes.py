@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Request, HTTPException
 
 from core.usage import get_usage, increment_usage, unlock_usage
+from web.security import usage_bucket_key
 
 router = APIRouter(tags=["usage"])
 
@@ -14,12 +15,13 @@ def _check_device_id(device_id: str) -> str:
 
 
 @router.get("/api/usage/check")
-async def check_usage(device_id: str = ""):
-    """检查设备额度。"""
+async def check_usage(request: Request, device_id: str = ""):
+    """检查设备额度（远程请求按服务端可信桶计算，不信任客户端自报 device_id）。"""
     device_id = _check_device_id(device_id)
-    if not device_id:
+    bucket = usage_bucket_key(request, device_id)
+    if not bucket:
         return {"ok": True, "allowed": True}
-    usage = get_usage(device_id)
+    usage = get_usage(bucket)
     return {
         "ok": True,
         "allowed": usage["unlimited"] or usage["remaining"] > 0,
@@ -37,13 +39,8 @@ async def increment_usage_api(request: Request):
     device_id = _check_device_id(data.get("device_id", ""))
     if not device_id:
         return {"ok": True}
-    # 携带请求头 x-device-id 时强制一致，防止恶意替他人 device_id 刷光额度
-    header_dev = (request.headers.get("x-device-id") or "").strip()
-    if header_dev and header_dev != device_id:
-        from web.security import is_admin_request
-        if not is_admin_request(request):
-            raise HTTPException(status_code=403, detail="device_id 与当前设备不一致")
-    result = increment_usage(device_id)
+    bucket = usage_bucket_key(request, device_id)
+    result = increment_usage(bucket)
     return {"ok": True, **result}
 
 
@@ -57,12 +54,11 @@ async def unlock_usage_api(request: Request):
     if not device_id:
         raise HTTPException(status_code=422, detail="device_id 不能为空")
 
-    header_dev = (request.headers.get("x-device-id") or "").strip()
+    bucket = usage_bucket_key(request, device_id)
     from core.usage import has_verified_key
-    # 兼容旧客户端：允许请求头与 body 一致且本设备已验证过 Key；或本机/管理员直接解锁
-    verified = has_verified_key(device_id) and (not header_dev or header_dev == device_id)
+    verified = has_verified_key(bucket)
     if not (verified or is_local_client(request) or is_admin_request(request)):
         raise HTTPException(status_code=403, detail="请先为本设备添加并验证通过个人 API Key 后再解锁额度")
 
-    unlock_usage(device_id)
+    unlock_usage(bucket)
     return {"ok": True, "unlimited": True}

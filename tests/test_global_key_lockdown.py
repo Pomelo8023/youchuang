@@ -16,8 +16,15 @@ def _app():
     return app
 
 
-def test_default_allows_remote_lan_after_rate_limit(monkeypatch):
+def test_default_blocks_remote_lan(monkeypatch):
     monkeypatch.delenv("YOUCHUANG_GLOBAL_KEY_LOCKDOWN", raising=False)
+    client = TestClient(_app())
+    r = client.post("/api/key-consuming", headers={"x-forwarded-for": "203.0.113.9"})
+    assert r.status_code == 401
+
+
+def test_explicit_disable_allows_remote_lan(monkeypatch):
+    monkeypatch.setenv("YOUCHUANG_GLOBAL_KEY_LOCKDOWN", "0")
     client = TestClient(_app())
     r = client.post("/api/key-consuming", headers={"x-forwarded-for": "203.0.113.9"})
     assert r.status_code == 200

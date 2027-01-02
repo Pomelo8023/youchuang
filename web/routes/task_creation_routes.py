@@ -113,33 +113,9 @@ _MAX_UPLOAD_SIZE = 20 * 1024 * 1024
 
 
 async def _save_upload_file(upload: UploadFile, upload_dir: str, prefix: str) -> str:
-    """安全保存上传文件：验证扩展名 + 大小限制 + 随机文件名。"""
-    ext = (os.path.splitext(upload.filename or "")[1] or ".png").lower()
-    if ext not in _ALLOWED_IMAGE_EXTS:
-        raise HTTPException(status_code=400, detail=f"不支持的文件类型: {ext}，仅支持 {', '.join(sorted(_ALLOWED_IMAGE_EXTS))}")
-    os.makedirs(upload_dir, exist_ok=True)
-    import uuid as _uuid
-    safe_prefix = f"{prefix}_{_uuid.uuid4().hex[:8]}"
-    upload_path = os.path.join(upload_dir, f"{safe_prefix}{ext}")
-    # 分块流式写入：超出上限立即中止并清理半成品，避免整文件读入内存
-    saved_size = 0
-    try:
-        with open(upload_path, "wb") as f:
-            while True:
-                chunk = await upload.read(1024 * 1024)
-                if not chunk:
-                    break
-                saved_size += len(chunk)
-                if saved_size > _MAX_UPLOAD_SIZE:
-                    raise HTTPException(status_code=413, detail=f"文件过大，最大支持 {_MAX_UPLOAD_SIZE // 1024 // 1024}MB")
-                f.write(chunk)
-    except HTTPException:
-        try:
-            os.remove(upload_path)
-        except OSError:
-            pass
-        raise
-    return upload_path
+    """兼容旧调用：统一委托给 helpers.save_image_upload（白名单 + 大小 + 内容校验）。"""
+    return await helpers.save_image_upload(upload, upload_dir, prefix)
+
 
 
 @router.post("/api/tasks/simple")
@@ -333,6 +309,8 @@ async def create_simple_task(
     pipeline = deps.create_pipeline_for_type(TaskType.SIMPLE, api_key, task_id, dir_name, model_override=model, model_mode=model_mode)
     app_state.active_pipelines[task_id] = pipeline
 
+    from web.security import enforce_task_budget
+    enforce_task_budget(request, state)
     tm = TaskManager(task_id, dir_name=dir_name)
     tm.create(state)
     deps.mark_task_queued(tm)
@@ -524,6 +502,8 @@ async def create_creative_task(
     pipeline = deps.create_pipeline_for_type(TaskType.CREATIVE, api_key, task_id, dir_name)
     app_state.active_pipelines[task_id] = pipeline
 
+    from web.security import enforce_task_budget
+    enforce_task_budget(request, state)
     tm = TaskManager(task_id, dir_name=dir_name)
     tm.create(state)
     deps.mark_task_queued(tm)
@@ -610,6 +590,8 @@ async def create_manuscript_task(
     pipeline = deps.create_pipeline_for_type(TaskType.MANUSCRIPT, api_key, task_id, dir_name)
     app_state.active_pipelines[task_id] = pipeline
 
+    from web.security import enforce_task_budget
+    enforce_task_budget(request, state)
     tm = TaskManager(task_id, dir_name=dir_name)
     tm.create(state)
     deps.mark_task_queued(tm)
@@ -713,6 +695,8 @@ async def create_poetry_task(
     pipeline = deps.create_pipeline_for_type(TaskType.POETRY, api_key, task_id, dir_name)
     app_state.active_pipelines[task_id] = pipeline
 
+    from web.security import enforce_task_budget
+    enforce_task_budget(request, state)
     tm = TaskManager(task_id, dir_name=dir_name)
     tm.create(state)
     deps.mark_task_queued(tm)
@@ -799,6 +783,8 @@ async def create_anchor_task(
     pipeline = deps.create_pipeline_for_type(TaskType.ANCHOR, api_key, task_id, dir_name)
     app_state.active_pipelines[task_id] = pipeline
 
+    from web.security import enforce_task_budget
+    enforce_task_budget(request, state)
     tm = TaskManager(task_id, dir_name=dir_name)
     tm.create(state)
     deps.mark_task_queued(tm)

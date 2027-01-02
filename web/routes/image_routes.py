@@ -169,6 +169,8 @@ async def generate_image(
         size=f"{size}_{ratio}",
         user_id=get_request_username(request),
     )
+    from web.security import enforce_task_budget
+    enforce_task_budget(request, state)
     tm = TaskManager(task_id, dir_name=dir_name)
     tm.create(state)
 
@@ -178,24 +180,8 @@ async def generate_image(
     upload_dir = helpers.get_upload_dir()
     os.makedirs(upload_dir, exist_ok=True)
     for item in uploads:
-        raw_ext = os.path.splitext(item.filename)[1].lower()
-        ext = raw_ext if raw_ext in (".png", ".jpg", ".jpeg", ".webp") else ".png"
-        ref_path = os.path.join(upload_dir, f"img_ref_{uuid.uuid4().hex}{ext}")
-
-        def _save_ref(u=item, p=ref_path):
-            u.file.seek(0)
-            with open(p, "wb") as f:
-                shutil.copyfileobj(u.file, f, length=1024 * 1024)
-
-        try:
-            await asyncio.to_thread(_save_ref)
-            ref_paths.append(ref_path)
-        except Exception:
-            try:
-                if os.path.isfile(ref_path):
-                    os.remove(ref_path)
-            except OSError:
-                pass
+        ref_path = await helpers.save_image_upload(item, upload_dir, "img_ref")
+        ref_paths.append(ref_path)
 
     runner = _ImageTaskRunner(task_id)
     # 先注册 active_pipelines，避免 POST 返回后前端首次轮询误判「无活跃任务 / 待续传」

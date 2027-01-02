@@ -40,6 +40,13 @@ async def metrics(request: Request):
     except Exception:
         usage_pct = 0.0
 
+    observability: dict = {}
+    try:
+        from core.observability import collect_observability_snapshot
+        observability = collect_observability_snapshot()
+    except Exception as e:
+        logger.warning(f"[Metrics] observability snapshot unavailable: {e}")
+
     return {
         "ok": True,
         "rate_limiter": limiter_stats,
@@ -53,4 +60,5 @@ async def metrics(request: Request):
             "queued": len(app_state._queued_tasks),
             "active_ids": sorted(app_state.active_pipelines.keys()),
         },
+        **observability,
     }

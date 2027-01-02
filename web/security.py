@@ -62,6 +62,45 @@ def with_media_token(url: str, task_id: str) -> str:
     return f"{url}{sep}mt={create_media_token(task_id)}"
 
 
+UPLOAD_TOKEN_TTL_SECONDS = 12 * 3600
+
+
+def create_upload_token(filename: str, ttl: int = UPLOAD_TOKEN_TTL_SECONDS) -> str:
+    """为上传目录中的图片生成短时只读访问凭据（防止 /api/uploads 匿名枚举/直链泄漏）。"""
+    name = os.path.basename(filename or "")
+    exp = int(time.time()) + max(60, int(ttl))
+    sig = hmac.new(
+        _MEDIA_SIGN_SECRET,
+        f"upload:{name}:{exp}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+    return f"{exp}.{sig}"
+
+
+def verify_upload_token(filename: str, token: str) -> bool:
+    if not token or "." not in token:
+        return False
+    try:
+        exp_s, sig = token.split(".", 1)
+        exp = int(exp_s)
+    except (TypeError, ValueError):
+        return False
+    if exp < int(time.time()):
+        return False
+    name = os.path.basename(filename or "")
+    expected = hmac.new(
+        _MEDIA_SIGN_SECRET,
+        f"upload:{name}:{exp}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+    return secrets.compare_digest(sig, expected)
+
+
+def with_upload_token(url: str, filename: str) -> str:
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}st={create_upload_token(filename)}"
+
+
 def ensure_task_media_access(state, request: Request) -> None:
     """媒体文件访问校验。
 
@@ -214,21 +253,50 @@ def require_local_or_admin(request: Request) -> None:
         raise HTTPException(status_code=401, detail="管理员权限不足，请先验证管理员密码")
 
 
-def global_key_lockdown_enabled() -> bool:
-    """公网高安全模式：开启后，消耗全局 Key 的文本/素材接口仅允许本机或管理员调用。"""
-    return (os.environ.get("YOUCHUANG_GLOBAL_KEY_LOCKDOWN") or "").strip().lower() in (
-        "1", "true", "yes", "on",
-    )
+def global_key_lockdown_enabled(request: Request | None = None) -> bool:
+    """公网/局域网高安全模式：开启后，消耗全局 Key 的接口仅允许本机或管理员调用。
+
+    默认策略（未显式设置 YOUCHUANG_GLOBAL_KEY_LOCKDOWN 时）：
+    - 本机回环请求放行；
+    - 任何非本机请求（含经 Nginx/宝塔反代的请求）默认锁定，防止局域网或公网蹭用 Owner 的全局 Key。
+    如确实需要家庭/团队共享全局 Key，可显式设置 YOUCHUANG_GLOBAL_KEY_LOCKDOWN=0 关闭锁定。
+    """
+    raw = (os.environ.get("YOUCHUANG_GLOBAL_KEY_LOCKDOWN") or "").strip().lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "off", "no"):
+        return False
+    if request is None:
+        host = (os.environ.get("HOST") or "127.0.0.1").strip().lower()
+        return host not in ("127.0.0.1", "localhost", "::1")
+    return not is_local_client(request)
 
 
 def require_global_key_access(request: Request) -> None:
-    """为消耗全局 API Key 的接口提供可选的公网锁定。
-
-    默认关闭以保留局域网/家庭共享体验；公网部署设置
-    YOUCHUANG_GLOBAL_KEY_LOCKDOWN=1 后，仅本机或管理员令牌可调用。
-    """
-    if global_key_lockdown_enabled():
+    """消耗全局 API Key 的接口默认只允许本机/管理员调用，可用环境变量显式放开。"""
+    if global_key_lockdown_enabled(request):
         require_local_or_admin(request)
+
+
+def quota_bucket_key(request: Request) -> str:
+    """服务端可信的每日额度桶键。
+
+    远程请求不再信任客户端自报的 x-device-id（可任意伪造绕过额度）：
+    已登录用户按用户名计桶，匿名用户按真实 IP 计桶。
+    """
+    username = get_request_username(request)
+    if username:
+        return f"user:{username}"
+    ip = client_ip(request) or "unknown"
+    return f"ip:{ip}"
+
+
+def usage_bucket_key(request: Request, device_id: str = "") -> str:
+    """额度接口使用的桶键：本机保留 device_id 兼容，远程一律用服务端可信桶。"""
+    dev = (device_id or "").strip()[:128]
+    if is_local_client(request) and dev:
+        return dev
+    return quota_bucket_key(request)
 
 
 def get_request_username(request: Request) -> str:
@@ -264,18 +332,58 @@ def enforce_task_creation_policy(request: Request) -> None:
     """服务端任务创建防刷与每日额度校验。
 
     - 本机直连请求：不扣每日额度、不计入任务创建 IP 限流（不影响本机使用与测试）。
-    - 远程请求：按客户端真实 IP 限制每小时最多 60 次创建，并按 x-device-id 原子扣减每日额度；
-      若客户端未带 x-device-id，则以真实 IP 作为额度桶键，防止不带设备头绕过每日额度。
+    - 远程请求：按客户端真实 IP 限制每小时最多 60 次创建，并按服务端可信桶（登录用户名或真实 IP）
+      原子扣减每日额度，不再信任客户端可伪造的 x-device-id。
     """
     if is_local_client(request):
         return
     require_rate_limit("task_create_ip", client_ip(request), 60, 3600, "创建任务过于频繁，请稍后再试")
-    device_id = (request.headers.get("x-device-id") or "").strip()[:128] or f"ip:{client_ip(request)}"
+    bucket_key = quota_bucket_key(request)
     from core.usage import consume_usage
-    result = consume_usage(device_id)
+    result = consume_usage(bucket_key)
     allowed = result.get("allowed", False) if isinstance(result, dict) else bool(result)
     if not allowed:
         raise HTTPException(
             status_code=403,
             detail="今日免费额度已用完（每天 7 次），可在「我的 → API 配置」添加个人 Key 解锁，或明天再试",
         )
+
+
+def enforce_task_budget(request: Request, state) -> None:
+    """按模型参考价估算任务成本并执行单任务/每日预算上限（环境变量可选开启）。
+
+    - YOUCHUANG_TASK_BUDGET_CNY：单任务估算成本上限（元），0/未设置=不限制；
+    - YOUCHUANG_DAILY_BUDGET_CNY：每个额度桶每日累计估算成本上限（元），0=不限制。
+    估算价仅是参考价，可通过 YOUCHUANG_MODEL_PRICES JSON 覆盖。
+    """
+    from core.cost import estimate_task_cost, task_budget_limit, daily_budget_limit
+    from core.usage import add_daily_spend
+    try:
+        est = estimate_task_cost(state)
+    except Exception:
+        est = None
+    try:
+        state.estimated_cost = est
+    except Exception:
+        pass
+    if est is None:
+        return
+    task_limit = task_budget_limit()
+    if task_limit > 0 and est > task_limit:
+        raise HTTPException(
+            status_code=402,
+            detail=f"本任务预计花费约 ¥{est:.2f}，超过单任务预算上限 ¥{task_limit:.2f}，已拦截",
+        )
+    daily_limit = daily_budget_limit()
+    if daily_limit > 0 and est > 0:
+        device_id = (request.headers.get("x-device-id") or "").strip()[:128]
+        bucket = usage_bucket_key(request, device_id)
+        res = add_daily_spend(bucket, est, daily_limit)
+        if not res.get("allowed"):
+            raise HTTPException(
+                status_code=402,
+                detail=(
+                    f"今日 AI 预算已用完（约 ¥{res.get('spent', 0):.2f} / 上限 ¥{daily_limit:.2f}），"
+                    "请明天再试或调整 YOUCHUANG_DAILY_BUDGET_CNY"
+                ),
+            )

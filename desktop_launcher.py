@@ -438,7 +438,7 @@ def main() -> None:
             splash = None
 
     try:
-        host = os.environ.get("HOST", "0.0.0.0")
+        host = os.environ.get("HOST", "127.0.0.1")
         try:
             base_port = int(os.environ.get("PORT", "8765"))
         except ValueError:
@@ -456,7 +456,10 @@ def main() -> None:
         print("=" * 60)
         print("  柚创 YouChuang 已启动（本地运行 · 无广告 · 数据保存在本机）")
         print(f"  本机访问:   http://127.0.0.1:{port}")
-        print(f"  手机/局域网: http://{lan_ip}:{port}  (需与电脑同一 Wi-Fi，且防火墙放行)")
+        if host in ("0.0.0.0", "::"):
+            print(f"  手机/局域网: http://{lan_ip}:{port}  (已开启局域网访问；非本机请求需管理员验证)")
+        else:
+            print("  手机/局域网: 默认仅本机可访问；需要时请设置 HOST=0.0.0.0 后重启")
         print(f"  配置目录:   {app_dir / '.youchuang_config'}")
         print(f"  作品目录:   {app_dir / '.working_dir'}")
         print("  退出方式:   右下角托盘图标右键 → 退出柚创（或任务管理器结束 YouChuang.exe）")

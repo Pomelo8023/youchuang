@@ -14,13 +14,41 @@ from typing import Iterable, Optional
 MODEL_25 = "agnes-video-2.5-flash"
 MODEL_20 = "agnes-video-v2.0"
 
-# 第三方常见预设的展示名（能力仍走通用外部网关描述）
+# 第三方常见预设：展示名 + 公开资料能力模板（具体是否生效仍取决于网关实现）
 _EXTERNAL_DISPLAY_NAMES = {
     "doubao-seedance-2.0-mini": "豆包 Seedance 2.0 Mini",
     "wan3.0-video": "Wan 3.0 Video",
     "happywan": "HappyWan",
     "jimeng-video-3.0": "即梦 Video 3.0",
     "minimax-h3": "MiniMax H3",
+}
+
+_EXTERNAL_MODEL_PRESETS = {
+    "doubao-seedance-2.0-mini": {
+        "durations": [5, 10, 15],
+        "supports": {"max_reference_images": 9, "max_reference_audios": 3},
+        "notes": "公开资料支持最长约 15 秒、最多 9 张参考图；实际可用参数以当前网关/模型版本为准。",
+    },
+    "wan3.0-video": {
+        "durations": [5, 10, 15],
+        "supports": {"max_reference_images": 4, "max_reference_audios": 3},
+        "notes": "公开资料支持最长约 15 秒；Wan 3.0 在部分网关仅 480p，实际以网关为准。",
+    },
+    "happywan": {
+        "durations": [5, 10, 15, 20, 30, 45],
+        "supports": {"max_reference_images": 9, "max_reference_audios": 3},
+        "notes": "公开资料支持最长约 45 秒与多组参考素材；实际可用时长/参考图数量以网关为准。",
+    },
+    "jimeng-video-3.0": {
+        "durations": [5, 10, 15],
+        "supports": {"max_reference_images": 4, "max_reference_audios": 3},
+        "notes": "即梦 Video 3.0 预设支持最长约 15 秒；具体能力以网关返回为准。",
+    },
+    "minimax-h3": {
+        "durations": [5, 10, 15],
+        "supports": {"max_reference_images": 4, "max_reference_audios": 3},
+        "notes": "MiniMax H3 预设支持最长约 15 秒与 768p/1080p；实际能力以网关为准。",
+    },
 }
 
 _RATIO_VALUES = {
@@ -138,6 +166,16 @@ def get_video_capabilities(model: Optional[str] = None) -> dict:
         caps = dict(_EXTERNAL_GENERIC)
         caps["display_name"] = _EXTERNAL_DISPLAY_NAMES.get(m, m)
         caps["known_preset"] = m in _EXTERNAL_DISPLAY_NAMES
+        preset = _EXTERNAL_MODEL_PRESETS.get(m)
+        if preset:
+            if preset.get("durations"):
+                caps["durations"] = list(preset["durations"])
+            if preset.get("supports"):
+                merged = dict(caps["supports"])
+                merged.update(preset["supports"])
+                caps["supports"] = merged
+            if preset.get("notes"):
+                caps["notes"] = preset["notes"]
     caps["model"] = m
     # 深拷贝，避免调用方改动模块级常量
     caps["modes"] = [dict(x) for x in caps["modes"]]

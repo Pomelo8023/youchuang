@@ -51,7 +51,7 @@
           class="yc-progress-action-btn yc-progress-action-btn--green"
           @click="handleResume"
         >
-          续传
+          {{ task.status === 'failed' ? '重试' : '续传' }}
         </button>
         <button
           type="button"
@@ -160,6 +160,9 @@
           <div class="yc-progress-page-error-content">
             <h4 class="yc-progress-page-error-title">任务执行失败</h4>
             <p class="yc-progress-page-error-message">{{ failedMessage }}</p>
+            <button type="button" class="yc-progress-delete-btn" @click="handleResume">
+              重试失败步骤
+            </button>
             <button type="button" class="yc-progress-delete-btn" @click="goBack">
               返回重新生成
             </button>

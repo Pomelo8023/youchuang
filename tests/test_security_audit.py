@@ -100,9 +100,14 @@ class TestImageAsyncAndReferences:
         monkeypatch.setattr(app_state, "launch_background_task", _fake_launch)
         monkeypatch.setattr(app_state, "active_pipelines", dict(app_state.active_pipelines))
 
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB", (2, 2), (10, 20, 30)).save(buf, format="PNG")
+        png = buf.getvalue()
+        jpg_like = png  # Pillow 按内容识别，扩展名仅做白名单
         refs = [
-            UploadFile(file=io.BytesIO(b"png-a"), filename="a.png"),
-            UploadFile(file=io.BytesIO(b"png-b"), filename="b.jpg"),
+            UploadFile(file=io.BytesIO(png), filename="a.png"),
+            UploadFile(file=io.BytesIO(jpg_like), filename="b.jpg"),
         ]
         req = _make_request(peer="127.0.0.1")
         result = asyncio.run(image_routes.generate_image(

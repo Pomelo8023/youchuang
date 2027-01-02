@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Pomelo8023/youchuang/releases/latest"><img alt="Download Windows EXE" src="https://img.shields.io/badge/Download-Windows%20EXE%20%E2%80%94%20%E5%85%8D%E5%AE%89%E8%A3%85%E5%8D%B3%E7%94%A8-7A9B7A?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/Pomelo8023/youchuang/releases/tag/v1.2.8-android"><img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK%20%28arm64%29-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="https://github.com/Pomelo8023/youchuang/releases/tag/v1.3.0-android"><img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK%20%28arm64%29-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
   <a href="https://github.com/Pomelo8023/youchuang"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/Pomelo8023/youchuang?style=for-the-badge&logo=github&color=E89A5E"></a>
 </p>
 
@@ -170,7 +170,7 @@ pip install -r requirements.txt
 # 4.（可选）配置 .env，也可稍后在网页「我的 → API 配置」里填 Key
 cp .env.example .env
 
-# 5. 启动服务（默认 0.0.0.0:8765，可用 PORT / HOST 环境变量覆盖）
+# 5. 启动服务（默认仅本机 127.0.0.1:8765；需要手机/局域网访问时显式设置 HOST=0.0.0.0）
 python server.py
 ```
 
@@ -194,9 +194,9 @@ http://电脑局域网IP:8765
 1. **密钥管理**：聊天、图片、视频可分别添加多把 Key，支持单 Key 测试、编辑、删除和自动轮换；服务端也可通过 `.env` 的 `YOUCHUANG_API_KEY`（及 `_2`、`_3`）提供默认 Key。
 2. **模型与地址**：默认 Agnes 地址推荐 `https://apihub.agnes-ai.cn/v1`；文本、图片、视频模型名与 Base URL 均可分别填写（默认文本 `agnes-3.0-flash`、图片 `agnes-image-2.5-flash`、视频 `agnes-video-2.5-flash`，以官方当前可用模型为准）。
 3. **Infistar / 第三方付费网关**：在「供应商与付费模型」里选择 `https://infistar.ai/v1`、`https://infistar.cc/v1`，或填入你自己的 OpenAI 兼容接口地址和 Key。模型能力表对非内置模型按通用视频网关参数渲染，首尾帧与参考音频支持情况以网关实际实现为准。
-4. **管理员权限**：修改全局配置（模型、域名、水印、额度、供应商、工作区等）需要本机请求或管理员令牌；公网部署请设置强密码 `YOUCHUANG_ADMIN_PASSWORD`，并可开启 `YOUCHUANG_GLOBAL_KEY_LOCKDOWN=1`，把消耗全局 Key 的聊天、提示词、短剧解析和添加 Key 接口限制为本机或管理员调用。
+4. **管理员权限**：修改全局配置（模型、域名、水印、额度、供应商、工作区等）需要本机请求或管理员令牌；公网部署请设置强密码 `YOUCHUANG_ADMIN_PASSWORD`。非本机请求**默认锁定全局 Key**（聊天、提示词、短剧解析等），仅本机或管理员可用；如确实需要家庭/团队共享，显式设置 `YOUCHUANG_GLOBAL_KEY_LOCKDOWN=0`。
 5. **接口文档保护**：设置 `YOUCHUANG_API_TOKEN`（APK 默认）或 `YOUCHUANG_DISABLE_DOCS=1` 后，`/docs`、`/redoc`、`/openapi.json` 自动关闭。
-6. **Android 独立版**：APK 内置 Python/FastAPI 后端与 FFmpeg，默认在本机 `127.0.0.1:8765` 启动，直接打开即用，无需在 WebView 控制台改地址；局域网手机浏览器访问电脑端时，直接打开电脑服务地址即可。
+6. **Android 独立版**：APK 内置 Python/FastAPI 后端与 FFmpeg，默认在本机 `127.0.0.1:8765` 启动，直接打开即用，无需在 WebView 控制台改地址；局域网手机浏览器访问电脑端时，电脑端需显式设置 `HOST=0.0.0.0`，非本机请求默认锁定全局 Key（可在电脑端登录管理员，或显式设置 `YOUCHUANG_GLOBAL_KEY_LOCKDOWN=0` 允许共享）。
 
 ---
 
@@ -288,7 +288,7 @@ npm run build:check  # 类型检查 + 生产构建，输出到 ../static
 <a id="android"></a>
 ## 🤖 Android APK（独立运行版）
 
-可直接下载 [v1.2.8 Android APK](https://github.com/Pomelo8023/youchuang/releases/tag/v1.2.8-android)（`youchuang-v1.2.8-arm64-release.apk`，仅 `arm64-v8a`，Android 9+）。
+可直接下载 [v1.2.8 Android APK](https://github.com/Pomelo8023/youchuang/releases/tag/v1.3.0-android)（`youchuang-v1.3.0-arm64-release.apk`，仅 `arm64-v8a`，Android 9+）。
 
 APK 已内置 Python/FastAPI/uvicorn 后端、WebView 前端与 FFmpeg，首次启动完成初始化后在「我的 → 密钥管理」填入 Key 即可独立使用，不依赖电脑或远程服务器。Release 版已开启代码压缩、`allowBackup=false`、`usesCleartextTraffic=false`、Android Keystore 配置加密和每次启动随机生成的本机接口 Token。
 
@@ -314,7 +314,8 @@ cd android
 1. **绝不要上传的文件**（已在 `.gitignore` 中忽略）：`.env`、`.youchuang_config/`、`.working_dir/`、`logs/`、`frontend/android/youchuang-release.keystore`、`frontend/android/keystore.properties`。
 2. **Key 存储方式**：Android APK 使用 Android Keystore 的 AES-256-GCM 加密整个 `.youchuang_config/config.json`；Windows/Linux/macOS 服务端以 `0600` 权限保存 JSON，仍属本机明文，请勿分享配置目录。配置文件损坏或解密失败时会自动备份为 `config.json.corrupt-*.bak`，并在修复或删除原文件前阻止覆盖写入，避免静默丢失密钥。
 3. **统计与外部上报**：默认不加载任何 Google Analytics 或其他埋点脚本；只有构建者主动设置 `VITE_GA_MEASUREMENT_ID` 环境变量重新构建前端时才会启用统计。模型生成请求仅发往你配置的模型接口地址。
-4. **公网安全建议**：服务端默认 `HOST=0.0.0.0` 方便局域网手机访问。直接暴露到公网时请设置强 `YOUCHUANG_ADMIN_PASSWORD`、开启 HTTPS、通过 Nginx 限流，并启用 `YOUCHUANG_GLOBAL_KEY_LOCKDOWN=1` 与 `YOUCHUANG_DISABLE_DOCS=1`；非本机请求默认受限流、设备额度与管理员校验保护。
+4. **公网安全建议**：服务端默认只监听本机 `127.0.0.1`；需要手机/局域网访问时显式设置 `HOST=0.0.0.0`，非本机请求默认锁定全局 Key、启用管理员校验与按 IP/用户的每日额度；上传图片会校验真实格式与大小（单张≤20MB），上传目录中的文件需签名或本机/管理员访问，并会按 `YOUCHUANG_UPLOAD_TTL_DAYS`（默认 30 天）自动清理；用户密码采用 60 万次 PBKDF2 迭代并自动迁移旧哈希。直接暴露到公网时还须设置强 `YOUCHUANG_ADMIN_PASSWORD`、开启 HTTPS、通过 Nginx 限流，并设置 `YOUCHUANG_DISABLE_DOCS=1`。
+5. **成本与观测**：可设置 `YOUCHUANG_MODEL_PRICES`（JSON，例：`{"happywan":0.41,"image":0.1}`）覆盖参考单价，设置 `YOUCHUANG_TASK_BUDGET_CNY` / `YOUCHUANG_DAILY_BUDGET_CNY` 开启单任务/每日预算拦截；外部调用重试与估算成本记录在配置目录 `cost_events.jsonl`，`/api/metrics` 返回任务状态、失败原因 Top、磁盘占用与成本汇总。
 5. **上游与第三方**：模型接口与内容审核政策由对应服务商决定，请遵守其使用条款；生成内容的合规责任由使用者自行承担。
 
 ---

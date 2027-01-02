@@ -57,7 +57,8 @@ def _save_usage(data: dict):
 
 def _today_entry(entry: dict, today: str) -> dict:
     if entry.get("date") != today:
-        return {"date": today, "count": 0, "unlimited": bool(entry.get("unlimited", False))}
+        return {"date": today, "count": 0, "unlimited": bool(entry.get("unlimited", False)), "spent": 0.0}
+    entry.setdefault("spent", 0.0)
     return entry
 
 
@@ -165,3 +166,26 @@ def has_verified_key(device_id: str) -> bool:
         return False
     with _LOCK:
         return device_id in _VERIFIED_KEY_DEVICES
+
+
+def add_daily_spend(device_id: str, amount: float, daily_limit: float = 0.0) -> dict:
+    """原子累加当日估算花费；daily_limit<=0 表示不限额。超限时不扣减并返回 allowed=False。"""
+    device_id = _norm_device_id(device_id) or "local"
+    try:
+        amt = max(0.0, float(amount or 0))
+    except (TypeError, ValueError):
+        amt = 0.0
+    with _LOCK:
+        data = _load_usage()
+        entry = dict(_today_entry(data.get(device_id, {}), date.today().isoformat()))
+        spent = float(entry.get("spent", 0.0) or 0.0)
+        limit = max(0.0, float(daily_limit or 0))
+        if limit > 0 and spent + amt > limit + 1e-9:
+            entry["spent"] = round(spent, 4)
+            data[device_id] = entry
+            _save_usage(data)
+            return {"allowed": False, "spent": round(spent, 4), "limit": limit}
+        entry["spent"] = round(spent + amt, 4)
+        data[device_id] = entry
+        _save_usage(data)
+        return {"allowed": True, "spent": entry["spent"], "limit": limit}

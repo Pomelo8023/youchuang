@@ -13,6 +13,7 @@ import platform
 import re
 import subprocess
 import tempfile
+import uuid as _uuid
 from typing import Optional
 
 import edge_tts
@@ -162,6 +163,81 @@ def _validate_voice_compat(audio_voice: str, target_lang: str, text: str = None)
 def get_upload_dir() -> str:
     """返回当前激活工作目录下的 uploads 子目录。"""
     return os.path.join(get_working_dir(), "uploads")
+
+
+# ═══════════════════════════════════════════════════
+# 图片上传统一校验（扩展名白名单 + 流式大小限制 + 真实图片解码校验）
+# ═══════════════════════════════════════════════════
+
+ALLOWED_IMAGE_UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
+MAX_IMAGE_UPLOAD_SIZE = 20 * 1024 * 1024  # 单张 20MB
+MAX_IMAGE_UPLOAD_PIXELS = 100_000_000  # 防止超大分辨率解压炸弹
+
+
+def _validate_image_content(path: str) -> None:
+    """用 Pillow 校验文件是真实图片且尺寸合理；Pillow 不可用时退化为魔数校验。"""
+    try:
+        from PIL import Image
+    except ImportError:
+        with open(path, "rb") as f:
+            head = f.read(16)
+        magic_ok = (
+            head.startswith(b"\x89PNG\r\n\x1a\n")
+            or head.startswith(b"\xff\xd8\xff")
+            or head.startswith(b"GIF87a") or head.startswith(b"GIF89a")
+            or (head.startswith(b"RIFF") and head[8:12] == b"WEBP")
+            or head.startswith(b"BM")
+        )
+        if not magic_ok:
+            raise HTTPException(status_code=400, detail="文件内容不是有效图片")
+        return
+    try:
+        with Image.open(path) as img:
+            w, h = img.size
+            if w <= 0 or h <= 0 or w * h > MAX_IMAGE_UPLOAD_PIXELS:
+                raise ValueError("图片分辨率过大")
+            img.verify()
+    except Exception:
+        raise HTTPException(status_code=400, detail="文件内容不是有效图片或分辨率过大")
+
+
+async def save_image_upload(upload, upload_dir: str, prefix: str,
+                            max_size: int = MAX_IMAGE_UPLOAD_SIZE) -> str:
+    """统一、安全地保存一张上传图片：白名单扩展名 + 流式大小限制 + 内容校验 + 随机文件名。"""
+    ext = (os.path.splitext(getattr(upload, "filename", "") or "")[1] or "").lower()
+    if ext not in ALLOWED_IMAGE_UPLOAD_EXTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的文件类型: {ext or '无扩展名'}，仅支持 {', '.join(sorted(ALLOWED_IMAGE_UPLOAD_EXTS))}",
+        )
+    os.makedirs(upload_dir, exist_ok=True)
+    safe_prefix = f"{prefix}_{_uuid.uuid4().hex[:8]}"
+    upload_path = os.path.join(upload_dir, f"{safe_prefix}{ext}")
+    saved_size = 0
+    try:
+        with open(upload_path, "wb") as f:
+            while True:
+                chunk = await upload.read(1024 * 1024)
+                if not chunk:
+                    break
+                saved_size += len(chunk)
+                if saved_size > max_size:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"文件过大，最大支持 {max_size // 1024 // 1024}MB",
+                    )
+                f.write(chunk)
+        if saved_size == 0:
+            raise HTTPException(status_code=400, detail="上传文件为空")
+        await asyncio.to_thread(_validate_image_content, upload_path)
+        return upload_path
+    except Exception:
+        try:
+            if os.path.exists(upload_path):
+                os.remove(upload_path)
+        except OSError:
+            pass
+        raise
 
 
 # ═══════════════════════════════════════════════════

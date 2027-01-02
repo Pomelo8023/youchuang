@@ -63,14 +63,20 @@ def _save_users(users: dict):
                 pass
 
 
-def _hash_password(password: str, salt: str = "") -> str:
-    """PBKDF2-HMAC-SHA256 密码哈希（10万次迭代 + 盐值）。
+PBKDF2_ITERATIONS = 600_000
+LEGACY_PBKDF2_ITERATIONS = 100_000
 
-    兼容旧版无盐 SHA256：salt 为空时返回旧格式，验证时自动识别。
+
+def _hash_password(password: str, salt: str = "", iterations: int = PBKDF2_ITERATIONS) -> str:
+    """PBKDF2-HMAC-SHA256 密码哈希（默认 60 万次迭代 + 盐值）。
+
+    兼容旧版无盐 SHA256 与 10 万次迭代：salt 为空时返回旧格式，验证时自动识别并升级。
     """
     if not salt:
         return hashlib.sha256(password.encode("utf-8")).hexdigest()
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100000)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), max(1, int(iterations))
+    )
     return dk.hex()
 
 
@@ -106,6 +112,7 @@ def register_user(username: str, password: str, nickname: str = "") -> bool:
             "password_hash": _hash_password(password, salt),
             "password_salt": salt,
             "hash_version": 2,
+            "hash_iterations": PBKDF2_ITERATIONS,
             "nickname": clean_nick or username,
             "created_at": time.time(),
         }
@@ -128,13 +135,27 @@ def verify_user(username: str, password: str) -> bool:
         version = user.get("hash_version", 1)
 
         if version == 2 and salt:
-            return hmac.compare_digest(stored_hash, _hash_password(password, salt))
+            try:
+                iterations = int(user.get("hash_iterations") or LEGACY_PBKDF2_ITERATIONS)
+            except (TypeError, ValueError):
+                iterations = LEGACY_PBKDF2_ITERATIONS
+            if not hmac.compare_digest(stored_hash, _hash_password(password, salt, iterations)):
+                return False
+            if iterations < PBKDF2_ITERATIONS:
+                new_salt = _generate_salt()
+                user["password_hash"] = _hash_password(password, new_salt)
+                user["password_salt"] = new_salt
+                user["hash_iterations"] = PBKDF2_ITERATIONS
+                _save_users(users)
+                logger.info(f"[安全] 用户 {username} 的密码哈希迭代次数已自动升级到 {PBKDF2_ITERATIONS}")
+            return True
 
         if hmac.compare_digest(stored_hash, _hash_password(password)):
             new_salt = _generate_salt()
             user["password_hash"] = _hash_password(password, new_salt)
             user["password_salt"] = new_salt
             user["hash_version"] = 2
+            user["hash_iterations"] = PBKDF2_ITERATIONS
             _save_users(users)
             logger.info(f"[安全] 用户 {username} 的密码哈希已自动升级为 PBKDF2")
             return True

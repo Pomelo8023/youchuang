@@ -436,11 +436,34 @@ async def update_key_pool_entry(request: Request):
     }
 
 
+async def _validate_user_key(key: str, key_type: str) -> tuple[bool, str]:
+    """向上游 /models 验证用户 Key 是否真实可用，避免假 Key 入池并解锁额度。"""
+    urls = get_base_urls() or {}
+    kind = "text" if key_type == "chat" else key_type
+    base = (urls.get(kind) or urls.get("text") or "").strip().rstrip("/")
+    if not base:
+        return False, "尚未配置接口地址，无法验证 Key"
+    url = base if base.endswith("/models") else base + "/models"
+    from core.api.http_session import http_get
+    try:
+        resp = await asyncio.to_thread(
+            http_get, url, headers={"Authorization": f"Bearer {key}"}, timeout=12,
+        )
+    except Exception as e:
+        return False, "Key 验证失败：" + str(e)[:100]
+    if resp.status_code == 200:
+        return True, ""
+    if resp.status_code in (401, 403):
+        return False, "Key 无效或没有权限"
+    if resp.status_code == 429:
+        return False, "上游接口请求过于频繁（429），请稍后再试"
+    return False, f"Key 验证失败（上游返回 HTTP {resp.status_code}）"
+
+
 @router.post("/api/config/user-key")
 async def add_user_key_endpoint(request: Request):
-    """添加用户 Key 到密钥池（本地直接保存，不因网络校验失败而丢 Key）。"""
-    from web.security import client_ip, require_global_key_access, require_rate_limit
-    require_global_key_access(request)
+    """添加并验证用户 Key 到密钥池，仅验证成功后才允许解锁额度。"""
+    from web.security import client_ip, quota_bucket_key, require_rate_limit
     require_rate_limit("add_user_key", client_ip(request), 20, 3600, "添加 Key 过于频繁，请稍后再试")
     data = await _read_key_payload(request)
     key_type = str(data.get("type") or "").strip().lower()
@@ -451,10 +474,14 @@ async def add_user_key_endpoint(request: Request):
     if not key or len(key) > 256:
         raise HTTPException(status_code=422, detail="key 长度不合法")
 
+    valid, reason = await _validate_user_key(key, key_type)
+    if not valid:
+        raise HTTPException(status_code=400, detail=reason)
+
     from core.config import add_user_key
     from core.usage import mark_key_verified
     added = add_user_key(key_type, key)
-    mark_key_verified(request.headers.get("x-device-id", ""))
+    mark_key_verified(quota_bucket_key(request))
     reset_key_ring()
     reset_rate_limiter()
     return {"ok": True, "added": added, "key_count": len(get_api_keys()), "source": get_api_keys_source()}

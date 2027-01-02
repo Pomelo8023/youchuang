@@ -426,7 +426,7 @@ async def sweep_stale_tasks_endpoint(request: Request, age_days: int = 7):
     require_local_or_admin(request)
     import asyncio
     import os as _os
-    from core.artifacts import sweep_stale_tasks
+    from core.artifacts import sweep_stale_tasks, sweep_stale_uploads
 
     # 活跃任务保护：目录名与任务 ID 一并排除，删除前排除而非删后过滤
     with app_state._active_pipelines_lock:
@@ -438,9 +438,11 @@ async def sweep_stale_tasks_endpoint(request: Request, age_days: int = 7):
             exclude.add(_os.path.basename(wd.rstrip("/\\")))
     age_days = min(max(int(age_days), 1), 365)
     result = await asyncio.to_thread(sweep_stale_tasks, age_days=age_days, exclude_names=exclude)
+    upload_result = await asyncio.to_thread(sweep_stale_uploads, age_days=max(age_days, 7))
     logger.info(f"[Cleanup] Sweep finished: swept={result['swept']}, "
-                f"protected={len(result['protected'])}, errors={len(result['errors'])}")
-    return {"ok": True, **result}
+                f"protected={len(result['protected'])}, errors={len(result['errors'])}; "
+                f"uploads_swept={len(upload_result['swept'])}")
+    return {"ok": True, **result, "uploads": upload_result}
 
 
 @router.get("/api/concurrency")

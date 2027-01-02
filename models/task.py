@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from enum import Enum
 from typing import List, Literal, Optional, Tuple, Union
@@ -192,6 +193,11 @@ class BaseTaskState(BaseModel):
     # video_model_mode: smart（智能自动切换）/ only25（只等 2.5 Flash）/ only20（只用 2.0）
     video_model: str = ""
     video_model_mode: str = "smart"
+
+    # 成本与耗时统计（用于页面展示估算费用与 /api/metrics 聚合；旧任务默认 0）
+    estimated_cost: Optional[float] = None
+    created_at: float = 0.0
+    finished_at: float = 0.0
 
 
 class SimpleVideoTask(BaseTaskState):
