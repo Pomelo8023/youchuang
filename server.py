@@ -344,7 +344,7 @@ _docs_disabled = bool(
 app = FastAPI(
     title="柚创",
     description="有温度的 AI 视频创作伙伴",
-    version="1.3.1",
+    version="1.3.2",
     lifespan=lifespan,
     docs_url=None if _docs_disabled else "/docs",
     redoc_url=None if _docs_disabled else "/redoc",
@@ -439,7 +439,7 @@ async def health_check():
         "ok": True,
         "status": "ok",
         "timestamp": time.time(),
-        "version": "1.3.1",
+        "version": "1.3.2",
         "service": "柚创 AI 视频生成器"
     }
 

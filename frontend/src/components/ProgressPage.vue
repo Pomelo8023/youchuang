@@ -306,6 +306,14 @@
           <div class="yc-sheet-handle"></div>
           <h3 class="yc-sheet-title">分镜 {{ sceneHistoryIdx + 1 }} 历史版本</h3>
           <div class="yc-sheet-content">
+            <div v-if="sceneCurrent" class="yc-scene-version-card yc-scene-version-current">
+              <div class="yc-scene-version-head">
+                <strong>当前版本</strong>
+                <span class="yc-scene-version-reason">正在使用</span>
+              </div>
+              <p class="yc-scene-version-prompt">{{ sceneCurrent.prompt || '（无提示词）' }}</p>
+              <p v-if="sceneCurrent.dialogue || sceneCurrent.narration_text" class="yc-scene-version-sub">对白：{{ sceneCurrent.dialogue || '—' }} · 旁白：{{ sceneCurrent.narration_text || '—' }}</p>
+            </div>
             <p v-if="sceneVersionsLoading" class="yc-scene-modal-hint">加载中...</p>
             <p v-else-if="sceneVersions.length === 0" class="yc-scene-modal-hint">还没有历史版本。每次编辑分镜或重生成时会自动保存旧版本。</p>
             <div v-for="v in sceneVersions" :key="v.version_id" class="yc-scene-version-card">
@@ -408,6 +416,7 @@ const sceneEditSaving = ref(false)
 const sceneHistoryOpen = ref(false)
 const sceneHistoryIdx = ref(0)
 const sceneVersions = ref<any[]>([])
+const sceneCurrent = ref<any>(null)
 const sceneVersionsLoading = ref(false)
 const sceneRestoringId = ref('')
 const showNegativeSheet = ref(false)
@@ -730,8 +739,10 @@ async function loadSceneVersions() {
   try {
     const data = await api.getSceneVersions(task.value.task_id, sceneHistoryIdx.value)
     sceneVersions.value = data?.versions || []
+    sceneCurrent.value = data?.current || null
   } catch {
     sceneVersions.value = []
+    sceneCurrent.value = null
     showToast('读取历史版本失败', 2500)
   } finally {
     sceneVersionsLoading.value = false
@@ -742,6 +753,7 @@ async function openSceneHistory(idx: number) {
   if (!task.value) return
   sceneHistoryIdx.value = idx
   sceneVersions.value = []
+  sceneCurrent.value = null
   sceneHistoryOpen.value = true
   await loadSceneVersions()
 }
@@ -1415,6 +1427,10 @@ onUnmounted(() => { stopQueuePolling(); unmountProgressPage() })
 .yc-scene-version-reason {
   font-size: 11px;
   color: #6b7280;
+}
+.yc-scene-version-current {
+  border-color: rgba(52, 120, 70, 0.35);
+  background: rgba(235, 248, 238, 0.75);
 }
 .yc-scene-version-prompt {
   font-size: 13px;

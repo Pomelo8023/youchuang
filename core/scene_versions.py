@@ -30,6 +30,36 @@ def _scene_version_dir(task_dir: str, scene_idx: int) -> str:
     return os.path.join(task_dir, "scene_versions", f"scene_{int(scene_idx)}")
 
 
+def _link_or_copy(src: str, dst: str) -> None:
+    """快照优先用硬链接节省磁盘；跨盘/不支持时退回复制。"""
+    try:
+        if os.path.exists(dst):
+            os.remove(dst)
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
+def _replace_with_copy(src: str, dst: str) -> None:
+    """先写临时文件再原子替换，避免覆盖硬链接目标时破坏历史快照。"""
+    tmp = f"{dst}.restore.{uuid.uuid4().hex}.tmp"
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def _set_list_item_padded(container, idx: int, value: str) -> None:
+    while len(container) <= idx:
+        container.append("")
+    container[idx] = value
+
+
 def _read_version(path: str) -> dict | None:
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -84,7 +114,7 @@ def snapshot_scene(task_dir: str, state, scene_idx: int, reason: str = "manual")
         if os.path.isfile(src):
             dst_name = f"{version_id}_{fname}"
             try:
-                shutil.copy2(src, os.path.join(root, dst_name))
+                _link_or_copy(src, os.path.join(root, dst_name))
                 assets[key] = dst_name
             except OSError as e:
                 logger.warning(f"[SceneVersions] 复制快照失败 {src}: {e}")
@@ -161,7 +191,7 @@ def restore_scene(task_dir: str, state, scene_idx: int, version_id: str) -> dict
         if not os.path.isfile(src):
             continue
         try:
-            shutil.copy2(src, os.path.join(scene_dir, _ASSET_FILES[key]))
+            _replace_with_copy(src, os.path.join(scene_dir, _ASSET_FILES[key]))
         except OSError as e:
             logger.warning(f"[SceneVersions] 恢复资源失败 {key}: {e}")
     field_map = {
@@ -184,15 +214,14 @@ def restore_scene(task_dir: str, state, scene_idx: int, version_id: str) -> dict
         scene.video_file = os.path.join(scene_dir, "video.mp4")
     # 同步任务级展示字段
     prompts = getattr(state, "scene_prompts", None)
-    if isinstance(prompts, list) and scene_idx < len(prompts):
-        prompts[scene_idx] = getattr(scene, "scene_prompt", "") or ""
+    if isinstance(prompts, list):
+        _set_list_item_padded(prompts, scene_idx, getattr(scene, "scene_prompt", "") or "")
     dialogues = getattr(state, "scene_dialogues", None)
-    if isinstance(dialogues, list) and scene_idx < len(dialogues):
-        dialogues[scene_idx] = getattr(scene, "dialogue", "") or ""
+    if isinstance(dialogues, list):
+        _set_list_item_padded(dialogues, scene_idx, getattr(scene, "dialogue", "") or "")
     narrations = getattr(state, "narrations", None)
     if isinstance(narrations, list):
-        if scene_idx < len(narrations):
-            narrations[scene_idx] = getattr(scene, "narration_text", "") or ""
-        elif len(narrations) == 1:
-            narrations[0] = getattr(scene, "narration_text", "") or ""
+        if scene_idx < len(narrations) or len(narrations) == 1:
+            _set_list_item_padded(narrations, scene_idx if scene_idx < len(narrations) else 0,
+                                  getattr(scene, "narration_text", "") or "")
     return meta

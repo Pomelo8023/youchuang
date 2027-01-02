@@ -142,3 +142,25 @@ def test_restore_brings_back_video_and_prompt(monkeypatch, tmp_path):
     versions = list_versions(str(tmp_path), 0)
     assert len(versions) == 2
     assert any(v["reason"] == "before-restore" for v in versions)
+
+def test_restore_does_not_corrupt_snapshot_and_twice_works(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    first = client.patch("/api/tasks/t_scene/scenes/0", json={"prompt": "新画面"}).json()
+    vid = first["version_created"]
+    for _ in range(2):
+        r = client.post(f"/api/tasks/t_scene/scenes/0/versions/{vid}/restore", json={"rerun": False})
+        assert r.status_code == 200
+        assert (tmp_path / "scene_0" / "video.mp4").read_bytes() == b"old-video"
+    # 快照源文件不应被恢复操作污染
+    snap = next((tmp_path / "scene_versions" / "scene_0").glob(f"{vid}_video.mp4"))
+    assert snap.read_bytes() == b"old-video"
+
+
+def test_edit_dialogue_pads_short_scene_lists(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    _STATE.scene_prompts = []
+    _STATE.scene_dialogues = []
+    r = client.patch("/api/tasks/t_scene/scenes/0", json={"prompt": "补齐画面", "dialogue": "补齐对白"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert _STATE.scene_prompts == ["补齐画面"]
+    assert _STATE.scene_dialogues == ["补齐对白"]

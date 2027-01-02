@@ -472,22 +472,22 @@ async def edit_scene(task_id: str, scene_idx: int, request: Request):
 
         for attr, val in changes.items():
             setattr(scene, attr, val)
-        # 同步任务级展示字段
+        update_kwargs: dict = {"scenes": scenes}
+        # 同步任务级展示/配音字段；旧任务列表可能较短，自动补齐避免编辑丢失
         if "scene_prompt" in changes:
             prompts = getattr(state, "scene_prompts", None)
-            if isinstance(prompts, list) and scene_idx < len(prompts):
+            if isinstance(prompts, list):
+                while len(prompts) <= scene_idx:
+                    prompts.append("")
                 prompts[scene_idx] = changes["scene_prompt"]
-            update_kwargs_prompts = prompts
+                update_kwargs["scene_prompts"] = prompts
         if "dialogue" in changes:
             dialogues = getattr(state, "scene_dialogues", None)
-            if isinstance(dialogues, list) and scene_idx < len(dialogues):
+            if isinstance(dialogues, list):
+                while len(dialogues) <= scene_idx:
+                    dialogues.append("")
                 dialogues[scene_idx] = changes["dialogue"]
-
-        update_kwargs: dict = {"scenes": scenes}
-        if "scene_prompt" in changes and isinstance(getattr(state, "scene_prompts", None), list):
-            update_kwargs["scene_prompts"] = getattr(state, "scene_prompts")
-        if "dialogue" in changes and isinstance(getattr(state, "scene_dialogues", None), list):
-            update_kwargs["scene_dialogues"] = getattr(state, "scene_dialogues")
+                update_kwargs["scene_dialogues"] = dialogues
         if "narration_text" in changes:
             narrs = getattr(state, "narrations", None)
             if isinstance(narrs, list):
