@@ -160,7 +160,22 @@ async def stop_task(task_id: str, request: Request):
     state_pre = TaskManager(task_id, dir_name=dir_name_pre).load()
     if state_pre is not None:
         ensure_task_access(state_pre, request)
-    if task_id not in app_state.active_pipelines and task_id not in app_state._queued_tasks:
+    dir_name_pre = dir_name_pre or helpers.find_dir_name(task_id)
+    tm = TaskManager(task_id, dir_name=dir_name_pre)
+    state_pre_fresh = tm.load()
+    if state_pre_fresh is not None:
+        state_pre = state_pre_fresh
+    is_active = task_id in app_state.active_pipelines or task_id in app_state._queued_tasks
+    if not is_active:
+        # 图片任务不支持续跑；即使后台句柄已清理，也允许把遗留的未完成图片任务收尾为已停止
+        if (
+            state_pre is not None
+            and state_pre.task_type == TaskType.IMAGE
+            and state_pre.status in (StepStatus.PENDING, StepStatus.QUEUED, StepStatus.RUNNING, StepStatus.RETRYING)
+        ):
+            tm.update_state(status=StepStatus.FAILED, current_message="已手动停止生成")
+            logger.info(f"[Stop] Stale image task {task_id} marked stopped")
+            return {"ok": True, "task_id": task_id}
         raise HTTPException(status_code=400, detail="Task is not running")
 
     # 停止运行中的 pipeline
@@ -168,10 +183,12 @@ async def stop_task(task_id: str, request: Request):
         pipeline = app_state.active_pipelines[task_id]
         pipeline.stop()
 
-    dir_name = helpers.find_dir_name(task_id)
-    tm = TaskManager(task_id, dir_name=dir_name)
     state = tm.load()
-    if state and state.status in (StepStatus.RUNNING, StepStatus.QUEUED):
+    if state and state.task_type == TaskType.IMAGE:
+        if state.status != StepStatus.COMPLETED:
+            tm.update_state(status=StepStatus.FAILED, current_message="已手动停止生成")
+            logger.info(f"[Stop] Image task {task_id} status -> failed (stopped)")
+    elif state and state.status in (StepStatus.RUNNING, StepStatus.QUEUED):
         tm.update_state(status=StepStatus.PENDING)
         logger.info(f"[Stop] Task {task_id} status -> pending")
 

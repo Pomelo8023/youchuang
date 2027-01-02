@@ -179,7 +179,7 @@
       </div>
     </div>
 
-    <div class="yc-profile-version">柚创 v1.2.7 · Pomelo</div>
+    <div class="yc-profile-version">柚创 v1.2.8 · Pomelo</div>
 
     <ProfileTaskOverlays
       :show-video-manager="showVideoManager"

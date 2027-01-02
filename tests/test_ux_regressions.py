@@ -30,3 +30,21 @@ def test_default_domain_is_cn_in_config_api(monkeypatch, tmp_path):
     assert r.status_code == 200
     assert r.json()["youchuang_domain"] == "cn"
     assert "agnes-ai.cn" in r.json()["base_urls"]["text"]
+
+
+def test_task_manager_update_without_explicit_load(tmp_path, monkeypatch):
+    from core import config
+    from core.task_manager import TaskManager
+    from models.task import SimpleImageTask, StepStatus
+
+    monkeypatch.setattr(config, "get_working_dir", lambda: str(tmp_path))
+    tm = TaskManager("img1", "dir_img1")
+    tm.create(SimpleImageTask(task_id="img1", task_type="image", prompt="猫"))
+
+    # 新实例不调用 load() 直接更新，必须惰性加载并真正落盘
+    tm2 = TaskManager("img1", "dir_img1")
+    tm2.update_state(status=StepStatus.COMPLETED, final_video_file="x.png")
+    loaded = TaskManager("img1", "dir_img1").load()
+    assert loaded is not None
+    assert loaded.status == StepStatus.COMPLETED
+    assert loaded.final_video_file == "x.png"

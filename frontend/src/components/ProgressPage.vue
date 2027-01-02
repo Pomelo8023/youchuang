@@ -38,7 +38,7 @@
       <!-- 任务操作按钮 -->
       <div class="yc-progress-page-actions">
         <button
-          v-if="task.status === 'running' || task.status === 'queued' || task.status === 'retrying'"
+          v-if="task.status === 'running' || task.status === 'queued' || task.status === 'retrying' || (task.task_type === 'image' && task.status === 'pending')"
           type="button"
           class="yc-progress-action-btn yc-progress-action-btn--neutral"
           @click="handleStop"
@@ -87,8 +87,9 @@
           alt="生成图片"
          loading="lazy" @error="hideBrokenImage" />
         <div v-else class="yc-progress-page-loading">
-          <div v-if="!taskFailed" class="yc-progress-page-spinner"></div>
+          <div v-if="!taskFailed && !needsResume" class="yc-progress-page-spinner"></div>
           <p v-if="taskFailed" style="color:#f87171;max-width:520px;word-break:break-all">{{ failedMessage }}</p>
+          <p v-else-if="needsResume">任务已停止或未在运行，请删除后重新生成</p>
           <p v-else>{{ progressPct > 0 ? progressPct + '% · ' : '' }}图片生成中...</p>
         </div>
 
@@ -301,6 +302,7 @@ const {
   resultVideoSrc,
   taskFailed,
   failedMessage,
+  needsResume,
   latestTaskState,
   mountProgressPage,
   unmountProgressPage,

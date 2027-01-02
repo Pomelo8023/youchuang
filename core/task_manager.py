@@ -160,7 +160,13 @@ class TaskManager:
                     return
 
     def update_state(self, **kwargs):
-        """批量更新状态字段并持久化。"""
+        """批量更新状态字段并持久化。
+
+        如果调用方创建了新的 TaskManager 后直接 update_state（未先 load），
+        需要惰性加载已有状态，否则更新会被静默忽略，导致图片任务永远停在 pending。
+        """
+        if self._state is None and self.exists():
+            self.load()
         if self._state:
             for key, value in kwargs.items():
                 if hasattr(self._state, key):
