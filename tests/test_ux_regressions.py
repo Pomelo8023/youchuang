@@ -33,11 +33,11 @@ def test_default_domain_is_cn_in_config_api(monkeypatch, tmp_path):
 
 
 def test_task_manager_update_without_explicit_load(tmp_path, monkeypatch):
-    from core import config
-    from core.task_manager import TaskManager
+    import core.task_manager as task_manager
+    TaskManager = task_manager.TaskManager
     from models.task import SimpleImageTask, StepStatus
 
-    monkeypatch.setattr(config, "get_working_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(task_manager, "get_working_dir", lambda: str(tmp_path))
     tm = TaskManager("img1", "dir_img1")
     tm.create(SimpleImageTask(task_id="img1", task_type="image", prompt="猫"))
 
