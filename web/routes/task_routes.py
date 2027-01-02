@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -277,12 +278,15 @@ async def regenerate_scene(task_id: str, scene_idx: int, request: Request):
             raise HTTPException(status_code=400, detail=API_KEY_MISSING_MSG)
 
         import os
+        from core.scene_versions import snapshot_scene
+        snap = snapshot_scene(tm.task_dir, state, scene_idx, reason="regenerate")
         scene_dir = os.path.join(tm.task_dir, f"scene_{scene_idx}")
         if os.path.exists(scene_dir):
             video_path = os.path.join(scene_dir, "video.mp4")
             task_id_file = os.path.join(scene_dir, "task_id")
             last_frame = os.path.join(scene_dir, "last_frame.jpg")
-            for f in [video_path, task_id_file, last_frame]:
+            thumb = os.path.join(scene_dir, "thumb.jpg")
+            for f in [video_path, task_id_file, last_frame, thumb]:
                 if os.path.exists(f):
                     os.remove(f)
                     logger.info(f"[Regenerate] Removed {f}")
@@ -309,7 +313,7 @@ async def regenerate_scene(task_id: str, scene_idx: int, request: Request):
         app_state.active_pipelines[task_id] = pipeline
         app_state.launch_background_task(deps.run_pipeline_with_concurrency(pipeline, state, tm))
 
-    return {"ok": True, "task_id": task_id, "scene_idx": scene_idx}
+    return {"ok": True, "task_id": task_id, "scene_idx": scene_idx, "version_created": snap.get("version_id") if snap else None}
 
 
 @router.get("/api/tasks/{task_id}/scene/{scene_idx}/thumb")
@@ -331,6 +335,263 @@ async def get_scene_thumbnail(task_id: str, scene_idx: int, request: Request):
     if os.path.isfile(thumb_path):
         return FileResponse(thumb_path, media_type="image/jpeg")
     raise HTTPException(status_code=404, detail="Thumbnail not found")
+
+
+def _remove_task_file(task_dir: str, path: str) -> None:
+    """只删除确实位于任务目录内的普通文件。"""
+    import os
+    if not path:
+        return
+    real_root = os.path.realpath(task_dir)
+    real_path = os.path.realpath(path)
+    if real_path.startswith(real_root + os.sep) and os.path.isfile(real_path):
+        try:
+            os.remove(real_path)
+        except OSError as e:
+            logger.warning(f"[SceneEdit] 删除文件失败 {real_path}: {e}")
+
+
+def _reset_scene_audio_state(state, tm, update_kwargs: dict, scene_idx: int | None = None) -> None:
+    """旁白/对白变化后清掉旧音频与字幕，让 resume 重新配音与压制字幕。"""
+    for field in ("step_audio_subtitle", "step_audio", "step_subtitle"):
+        if hasattr(state, field):
+            setattr(state, field, StepStatus.PENDING)
+            update_kwargs[field] = StepStatus.PENDING
+    for field in ("combined_audio", "combined_subtitle", "subtitle_styles_path"):
+        val = getattr(state, field, "") or ""
+        if val:
+            _remove_task_file(tm.task_dir, val)
+            setattr(state, field, "")
+            update_kwargs[field] = ""
+    # Creative 流水线实际产物路径（不落在 combined_audio 字段上）
+    for name in ("combined_narration.mp3", "combined_narration.srt", "combined_audio.mp3", "combined_subtitle.srt"):
+        _remove_task_file(tm.task_dir, os.path.join(tm.task_dir, name))
+    if scene_idx is not None:
+        scene_dir = os.path.join(tm.task_dir, f"scene_{scene_idx}")
+        for name in ("narration.mp3", "subtitle.srt"):
+            _remove_task_file(tm.task_dir, os.path.join(scene_dir, name))
+
+
+def _reset_scene_final_state(state, update_kwargs: dict) -> None:
+    for field in ("step_concatenation",):
+        if hasattr(state, field):
+            setattr(state, field, StepStatus.PENDING)
+            update_kwargs[field] = StepStatus.PENDING
+    state.status = StepStatus.PENDING
+    update_kwargs["status"] = StepStatus.PENDING
+    if hasattr(state, "finished_at"):
+        state.finished_at = 0.0
+        update_kwargs["finished_at"] = 0.0
+
+
+@router.get("/api/tasks/{task_id}/scenes/{scene_idx}/versions")
+async def list_scene_versions(task_id: str, scene_idx: int, request: Request):
+    """列出分镜历史版本及当前分镜提示词（供对比与回滚）。"""
+    if scene_idx < 0:
+        raise HTTPException(status_code=422, detail="scene_idx 不能为负数")
+    dir_name = helpers.find_dir_name(task_id)
+    tm = TaskManager(task_id, dir_name=dir_name)
+    state = tm.load()
+    if not state:
+        raise HTTPException(status_code=404, detail="Task not found")
+    ensure_task_access(state, request)
+    scenes = getattr(state, "scenes", None) or []
+    if scene_idx >= len(scenes):
+        raise HTTPException(status_code=422, detail="scene_idx 超出当前分镜数量")
+    from core.scene_versions import list_versions
+    scene = scenes[scene_idx]
+    return {
+        "ok": True,
+        "task_id": task_id,
+        "scene_idx": scene_idx,
+        "current": {
+            "prompt": getattr(scene, "scene_prompt", "") or "",
+            "end_frame_prompt": getattr(scene, "end_frame_prompt", "") or "",
+            "dialogue": getattr(scene, "dialogue", "") or "",
+            "narration_text": getattr(scene, "narration_text", "") or "",
+            "video_status": getattr(getattr(scene, "video_status", ""), "value", str(getattr(scene, "video_status", ""))),
+        },
+        "versions": list_versions(tm.task_dir, scene_idx),
+    }
+
+
+@router.patch("/api/tasks/{task_id}/scenes/{scene_idx}")
+async def edit_scene(task_id: str, scene_idx: int, request: Request):
+    """局部编辑分镜提示词/对白/旁白：先自动保存历史版本，再只重跑受影响步骤。"""
+    if scene_idx < 0:
+        raise HTTPException(status_code=422, detail="scene_idx 不能为负数")
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=422, detail="请求体必须为 JSON")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=422, detail="请求体必须为 JSON 对象")
+    regenerate = bool(data.get("regenerate", False))
+
+    async with app_state.get_pipeline_lock(task_id):
+        if task_id in app_state.active_pipelines:
+            active = app_state.active_pipelines[task_id]
+            stop_ev = getattr(active, "_stop_event", None)
+            if stop_ev is None or not stop_ev.is_set():
+                raise HTTPException(status_code=409, detail="任务正在运行，请先停止/暂停后再编辑分镜")
+        dir_name = helpers.find_dir_name(task_id)
+        tm = TaskManager(task_id, dir_name=dir_name)
+        state = tm.load()
+        if not state:
+            raise HTTPException(status_code=404, detail="Task not found")
+        ensure_task_access(state, request)
+        scenes = getattr(state, "scenes", None) or []
+        if scene_idx >= len(scenes):
+            raise HTTPException(status_code=422, detail="scene_idx 超出当前分镜数量")
+        scene = scenes[scene_idx]
+
+        field_limits = {
+            "prompt": ("scene_prompt", 5000),
+            "end_frame_prompt": ("end_frame_prompt", 3000),
+            "dialogue": ("dialogue", 2000),
+            "narration_text": ("narration_text", 3000),
+        }
+        changes: dict[str, str] = {}
+        for body_key, (attr, limit) in field_limits.items():
+            if body_key not in data or data.get(body_key) is None:
+                continue
+            val = str(data.get(body_key)).strip()
+            if len(val) > limit:
+                raise HTTPException(status_code=422, detail=f"{body_key} 最多 {limit} 字符")
+            old_val = getattr(scene, attr, "") or ""
+            if val != old_val:
+                changes[attr] = val
+        if not changes:
+            return {"ok": True, "changed": False, "scene_idx": scene_idx,
+                    "message": "内容未变化，无需保存"}
+
+        pro_prompt_changed = "scene_prompt" in changes or "end_frame_prompt" in changes
+        audio_changed = "dialogue" in changes or "narration_text" in changes
+        from core.scene_versions import snapshot_scene
+        snap = snapshot_scene(tm.task_dir, state, scene_idx, reason="edit")
+
+        for attr, val in changes.items():
+            setattr(scene, attr, val)
+        # 同步任务级展示字段
+        if "scene_prompt" in changes:
+            prompts = getattr(state, "scene_prompts", None)
+            if isinstance(prompts, list) and scene_idx < len(prompts):
+                prompts[scene_idx] = changes["scene_prompt"]
+            update_kwargs_prompts = prompts
+        if "dialogue" in changes:
+            dialogues = getattr(state, "scene_dialogues", None)
+            if isinstance(dialogues, list) and scene_idx < len(dialogues):
+                dialogues[scene_idx] = changes["dialogue"]
+
+        update_kwargs: dict = {"scenes": scenes}
+        if "scene_prompt" in changes and isinstance(getattr(state, "scene_prompts", None), list):
+            update_kwargs["scene_prompts"] = getattr(state, "scene_prompts")
+        if "dialogue" in changes and isinstance(getattr(state, "scene_dialogues", None), list):
+            update_kwargs["scene_dialogues"] = getattr(state, "scene_dialogues")
+        if "narration_text" in changes:
+            narrs = getattr(state, "narrations", None)
+            if isinstance(narrs, list):
+                if scene_idx < len(narrs):
+                    narrs[scene_idx] = changes["narration_text"]
+                elif len(narrs) == 1:
+                    narrs[0] = changes["narration_text"]
+                update_kwargs["narrations"] = narrs
+
+        affects: list[str] = []
+        if pro_prompt_changed:
+            affects.extend(["该分镜视频", "最终成片"])
+            scene_dir = tm.task_dir + os.sep + f"scene_{scene_idx}"
+            for fname in ("video.mp4", "task_id", "last_frame.jpg", "thumb.jpg"):
+                _remove_task_file(tm.task_dir, os.path.join(scene_dir, fname))
+            scene.video_file = ""
+            scene.video_id = ""
+            scene.video_status = StepStatus.PENDING
+            scene.status = StepStatus.PENDING
+            if hasattr(state, "step_video_generation"):
+                state.step_video_generation = StepStatus.PENDING
+                update_kwargs["step_video_generation"] = StepStatus.PENDING
+        if audio_changed:
+            affects.extend(["配音", "字幕", "最终成片"])
+            _reset_scene_audio_state(state, tm, update_kwargs, scene_idx)
+        _reset_scene_final_state(state, update_kwargs)
+        tm.update_state(**update_kwargs)
+        logger.info(f"[SceneEdit] Task {task_id} scene {scene_idx} changed={list(changes)} snapshot={snap.get('version_id') if snap else '-'}")
+
+    if regenerate:
+        resume_result = await resume_task(task_id, request=request)
+        return {
+            "ok": True, "changed": True, "scene_idx": scene_idx,
+            "version_created": snap.get("version_id") if snap else None,
+            "affects": affects, "regenerate": True, "task": resume_result,
+        }
+    return {
+        "ok": True, "changed": True, "scene_idx": scene_idx,
+        "version_created": snap.get("version_id") if snap else None,
+        "affects": affects, "regenerate": False,
+    }
+
+
+@router.post("/api/tasks/{task_id}/scenes/{scene_idx}/versions/{version_id}/restore")
+async def restore_scene_version(task_id: str, scene_idx: int, version_id: str, request: Request):
+    """回滚分镜到指定历史版本（自动先保存当前状态），并重新合成受影响产物。"""
+    if scene_idx < 0:
+        raise HTTPException(status_code=422, detail="scene_idx 不能为负数")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    rerun = bool(body.get("rerun", True)) if isinstance(body, dict) else True
+
+    async with app_state.get_pipeline_lock(task_id):
+        if task_id in app_state.active_pipelines:
+            active = app_state.active_pipelines[task_id]
+            stop_ev = getattr(active, "_stop_event", None)
+            if stop_ev is None or not stop_ev.is_set():
+                raise HTTPException(status_code=409, detail="任务正在运行，请先停止/暂停后再回滚分镜")
+        dir_name = helpers.find_dir_name(task_id)
+        tm = TaskManager(task_id, dir_name=dir_name)
+        state = tm.load()
+        if not state:
+            raise HTTPException(status_code=404, detail="Task not found")
+        ensure_task_access(state, request)
+        scenes = getattr(state, "scenes", None) or []
+        if scene_idx >= len(scenes):
+            raise HTTPException(status_code=422, detail="scene_idx 超出当前分镜数量")
+        from core.scene_versions import restore_scene, snapshot_scene
+        snap_current = snapshot_scene(tm.task_dir, state, scene_idx, reason="before-restore")
+        meta = restore_scene(tm.task_dir, state, scene_idx, version_id)
+        if not meta:
+            raise HTTPException(status_code=404, detail="历史版本不存在")
+
+        update_kwargs: dict = {"scenes": scenes}
+        if isinstance(getattr(state, "scene_prompts", None), list):
+            update_kwargs["scene_prompts"] = state.scene_prompts
+        if isinstance(getattr(state, "scene_dialogues", None), list):
+            update_kwargs["scene_dialogues"] = state.scene_dialogues
+        if isinstance(getattr(state, "narrations", None), list):
+            update_kwargs["narrations"] = state.narrations
+        restored_scene = scenes[scene_idx]
+        restored_video = os.path.join(tm.task_dir, f"scene_{scene_idx}", "video.mp4")
+        if not os.path.isfile(restored_video):
+            restored_scene.video_status = StepStatus.PENDING
+            restored_scene.video_file = ""
+            if hasattr(state, "step_video_generation"):
+                state.step_video_generation = StepStatus.PENDING
+                update_kwargs["step_video_generation"] = StepStatus.PENDING
+        # 恢复后重新配音/字幕/合成，确保与历史画面一致
+        _reset_scene_audio_state(state, tm, update_kwargs, scene_idx)
+        _reset_scene_final_state(state, update_kwargs)
+        tm.update_state(**update_kwargs)
+        logger.info(f"[SceneEdit] Task {task_id} scene {scene_idx} restored to {version_id}")
+
+    if rerun:
+        resume_result = await resume_task(task_id, request=request)
+        return {"ok": True, "scene_idx": scene_idx, "restored_version": version_id,
+                "previous_version": snap_current.get("version_id") if snap_current else None,
+                "rerun": True, "task": resume_result}
+    return {"ok": True, "scene_idx": scene_idx, "restored_version": version_id,
+            "previous_version": snap_current.get("version_id") if snap_current else None,
+            "rerun": False}
 
 
 @router.post("/api/tasks/{task_id}/mode")

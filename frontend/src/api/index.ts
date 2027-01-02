@@ -358,6 +358,29 @@ export function stopTask(taskId: string) {
 export function deleteTask(taskId: string) {
   return apiFetch(API_BASE + '/tasks/' + taskId, { method: 'DELETE' }).then((r) => r.json())
 }
+export function getSceneVersions(taskId: string, sceneIdx: number) {
+  return request(API_BASE + '/tasks/' + taskId + '/scenes/' + sceneIdx + '/versions')
+}
+export function editScene(taskId: string, sceneIdx: number, payload: {
+  prompt?: string
+  end_frame_prompt?: string
+  dialogue?: string
+  narration_text?: string
+  regenerate?: boolean
+}) {
+  return request(API_BASE + '/tasks/' + taskId + '/scenes/' + sceneIdx, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+export function restoreSceneVersion(taskId: string, sceneIdx: number, versionId: string, rerun = true) {
+  return request(API_BASE + '/tasks/' + taskId + '/scenes/' + sceneIdx + '/versions/' + encodeURIComponent(versionId) + '/restore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rerun }),
+  })
+}
 
 // ── 产物 ──
 export function getArtifacts(taskId: string) {

@@ -236,10 +236,20 @@
               </div>
               <div class="yc-scene-item-info">
                 <p class="yc-scene-item-prompt">{{ scene.prompt || '分镜 ' + (idx+1) }}</p>
-                <button v-if="task.status === 'completed'" type="button" class="yc-scene-regen-btn" @click="regenerateScene(idx)" :disabled="regenerating">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                  重生成
-                </button>
+                <div class="yc-scene-item-actions">
+                  <button type="button" class="yc-scene-regen-btn" @click="openSceneEditor(idx)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    编辑
+                  </button>
+                  <button type="button" class="yc-scene-regen-btn" @click="openSceneHistory(idx)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
+                    历史
+                  </button>
+                  <button v-if="task.status === 'completed'" type="button" class="yc-scene-regen-btn" @click="regenerateScene(idx)" :disabled="regenerating">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                    重生成
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -254,6 +264,66 @@
       <div class="yc-progress-page-spinner"></div>
       <p>加载中...</p>
     </div>
+
+    <!-- 分镜编辑弹窗 -->
+    <Transition name="yc-sheet">
+      <div v-if="sceneEditOpen" class="yc-sheet-overlay" @click="sceneEditOpen = false">
+        <div class="yc-sheet yc-scene-modal" @click.stop>
+          <div class="yc-sheet-handle"></div>
+          <h3 class="yc-sheet-title">编辑分镜 {{ sceneEditIdx + 1 }}</h3>
+          <div class="yc-sheet-content">
+            <div class="yc-config-form">
+              <div class="yc-config-field">
+                <label>画面提示词（修改后会重生成该分镜视频并重新合成）</label>
+                <textarea v-model="sceneEditPrompt" rows="4" maxlength="5000" placeholder="描述该分镜的画面、动作、镜头运动..."></textarea>
+              </div>
+              <div class="yc-config-field">
+                <label>尾帧提示词（可选，用于链式下一镜衔接）</label>
+                <textarea v-model="sceneEditEndPrompt" rows="2" maxlength="3000" placeholder="尾帧画面描述..."></textarea>
+              </div>
+              <div class="yc-config-field">
+                <label>对白（修改后会重新配音、重做字幕并重新合成）</label>
+                <textarea v-model="sceneEditDialogue" rows="2" maxlength="2000" placeholder="该分镜角色台词..."></textarea>
+              </div>
+              <div class="yc-config-field">
+                <label>旁白（修改后会重新配音、重做字幕并重新合成）</label>
+                <textarea v-model="sceneEditNarration" rows="2" maxlength="3000" placeholder="该分镜旁白..."></textarea>
+              </div>
+              <p class="yc-scene-modal-hint">保存前会自动把当前版本存入历史，可随时对比或回滚。仅修改对白/旁白不会重新生成画面；仅修改画面提示词不会重配已有音频。</p>
+              <button type="button" class="yc-config-save" :disabled="sceneEditSaving" @click="saveSceneEdit">
+                {{ sceneEditSaving ? '保存中...' : '保存并重跑受影响步骤' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- 分镜历史版本弹窗 -->
+    <Transition name="yc-sheet">
+      <div v-if="sceneHistoryOpen" class="yc-sheet-overlay" @click="sceneHistoryOpen = false">
+        <div class="yc-sheet yc-scene-modal" @click.stop>
+          <div class="yc-sheet-handle"></div>
+          <h3 class="yc-sheet-title">分镜 {{ sceneHistoryIdx + 1 }} 历史版本</h3>
+          <div class="yc-sheet-content">
+            <p v-if="sceneVersionsLoading" class="yc-scene-modal-hint">加载中...</p>
+            <p v-else-if="sceneVersions.length === 0" class="yc-scene-modal-hint">还没有历史版本。每次编辑分镜或重生成时会自动保存旧版本。</p>
+            <div v-for="v in sceneVersions" :key="v.version_id" class="yc-scene-version-card">
+              <div class="yc-scene-version-head">
+                <strong>{{ formatVersionTime(v.created_at) }}</strong>
+                <span class="yc-scene-version-reason">{{ versionReasonLabel(v.reason) }}</span>
+              </div>
+              <p class="yc-scene-version-prompt">{{ v.prompt || '（无提示词）' }}</p>
+              <p v-if="v.dialogue || v.narration_text" class="yc-scene-version-sub">对白：{{ v.dialogue || '—' }} · 旁白：{{ v.narration_text || '—' }}</p>
+              <button type="button" class="yc-scene-regen-btn" :disabled="!!sceneRestoringId" @click="restoreScene(v.version_id)">
+                {{ sceneRestoringId === v.version_id ? '回滚中...' : '回滚到此版本' }}
+              </button>
+            </div>
+            <button type="button" class="yc-scene-modal-close" @click="sceneHistoryOpen = false">关闭</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <!-- 点踩反馈弹窗 -->
     <Transition name="yc-sheet">
@@ -328,6 +398,18 @@ const taskNotFound = ref(false)
 const feedbackValue = ref<boolean | null>(null)
 const videoLoaded = ref(false)
 const regenerating = ref(false)
+const sceneEditOpen = ref(false)
+const sceneEditIdx = ref(0)
+const sceneEditPrompt = ref('')
+const sceneEditEndPrompt = ref('')
+const sceneEditDialogue = ref('')
+const sceneEditNarration = ref('')
+const sceneEditSaving = ref(false)
+const sceneHistoryOpen = ref(false)
+const sceneHistoryIdx = ref(0)
+const sceneVersions = ref<any[]>([])
+const sceneVersionsLoading = ref(false)
+const sceneRestoringId = ref('')
 const showNegativeSheet = ref(false)
 const negativeIssue = ref('')
 const queuePosition = ref<number | null>(null)
@@ -571,6 +653,116 @@ async function regenerateScene(idx: number) {
     showToast(e.message || '重生成失败', 3000)
   } finally {
     regenerating.value = false
+  }
+}
+
+function formatVersionTime(ts: number): string {
+  if (!ts) return '未知时间'
+  const d = new Date(ts * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+function versionReasonLabel(reason?: string): string {
+  const map: Record<string, string> = {
+    edit: '编辑前备份',
+    regenerate: '重生成前备份',
+    'before-restore': '回滚前备份',
+    manual: '手动备份',
+  }
+  return map[reason || ''] || '历史版本'
+}
+
+async function openSceneEditor(idx: number) {
+  if (!task.value) return
+  if (task.value.status === 'running' || task.value.status === 'queued') {
+    showToast('任务运行中，请等待完成或先停止再编辑分镜', 2500)
+    return
+  }
+  sceneEditIdx.value = idx
+  try {
+    const data = await api.getSceneVersions(task.value.task_id, idx)
+    if (data && data.current) {
+      sceneEditPrompt.value = data.current.prompt || ''
+      sceneEditEndPrompt.value = data.current.end_frame_prompt || ''
+      sceneEditDialogue.value = data.current.dialogue || ''
+      sceneEditNarration.value = data.current.narration_text || ''
+    } else {
+      sceneEditPrompt.value = sceneList.value[idx]?.prompt || ''
+      sceneEditEndPrompt.value = ''
+      sceneEditDialogue.value = ''
+      sceneEditNarration.value = ''
+    }
+    sceneEditOpen.value = true
+  } catch {
+    showToast('读取分镜信息失败', 2500)
+  }
+}
+
+async function saveSceneEdit() {
+  if (!task.value || sceneEditSaving.value) return
+  sceneEditSaving.value = true
+  try {
+    const data = await api.editScene(task.value.task_id, sceneEditIdx.value, {
+      prompt: sceneEditPrompt.value,
+      end_frame_prompt: sceneEditEndPrompt.value,
+      dialogue: sceneEditDialogue.value,
+      narration_text: sceneEditNarration.value,
+      regenerate: true,
+    })
+    if (data && data.ok) {
+      sceneEditOpen.value = false
+      showToast(data.changed === false ? '内容未变化' : '已保存，正在重跑受影响步骤', 2500)
+      await init()
+    } else {
+      showToast(data?.detail || '保存失败', 3000)
+    }
+  } catch (e: any) {
+    showToast(e?.message || '保存失败', 3000)
+  } finally {
+    sceneEditSaving.value = false
+  }
+}
+
+async function loadSceneVersions() {
+  if (!task.value) return
+  sceneVersionsLoading.value = true
+  try {
+    const data = await api.getSceneVersions(task.value.task_id, sceneHistoryIdx.value)
+    sceneVersions.value = data?.versions || []
+  } catch {
+    sceneVersions.value = []
+    showToast('读取历史版本失败', 2500)
+  } finally {
+    sceneVersionsLoading.value = false
+  }
+}
+
+async function openSceneHistory(idx: number) {
+  if (!task.value) return
+  sceneHistoryIdx.value = idx
+  sceneVersions.value = []
+  sceneHistoryOpen.value = true
+  await loadSceneVersions()
+}
+
+async function restoreScene(versionId: string) {
+  if (!task.value || sceneRestoringId.value) return
+  if (!window.confirm('确定回滚到该历史版本？当前版本会先自动备份，回滚后会重新配音和合成成片。')) return
+  sceneRestoringId.value = versionId
+  try {
+    const data = await api.restoreSceneVersion(task.value.task_id, sceneHistoryIdx.value, versionId, true)
+    if (data && data.ok) {
+      showToast('已回滚，正在重新合成', 2500)
+      sceneHistoryOpen.value = false
+      await init()
+    } else {
+      showToast(data?.detail || '回滚失败', 3000)
+    }
+  } catch (e: any) {
+    showToast(e?.message || '回滚失败', 3000)
+  } finally {
+    sceneRestoringId.value = ''
   }
 }
 
@@ -1188,4 +1380,62 @@ onUnmounted(() => { stopQueuePolling(); unmountProgressPage() })
 }
 
 .yc-video-switch-actions { flex-wrap: wrap; }
+
+.yc-scene-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.yc-scene-modal {
+  max-height: 82vh;
+  overflow-y: auto;
+}
+.yc-scene-modal-hint {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.5;
+  margin: 4px 0 8px;
+}
+.yc-scene-version-card {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: rgba(255, 255, 255, 0.6);
+}
+.yc-scene-version-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.yc-scene-version-reason {
+  font-size: 11px;
+  color: #6b7280;
+}
+.yc-scene-version-prompt {
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  margin: 0 0 6px;
+}
+.yc-scene-version-sub {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.45;
+  margin: 0 0 8px;
+}
+.yc-scene-modal-close {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+
 </style>

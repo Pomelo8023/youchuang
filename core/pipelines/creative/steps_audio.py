@@ -278,7 +278,15 @@ class AudioStepsMixin:
 
         combined_audio = os.path.join(self.working_dir, "combined_narration.mp3")
         # v5.x 产物规范前置：导出旁白纯文本（供外部 Agent/工具处理）
-        narration_text = self._state.narrations[0] if self._state.narrations else ""
+        # 分镜级旁白（编辑分镜后写入 scene.narration_text）优先于整片单一旁白
+        scene_narrations = [
+            str(getattr(sc, "narration_text", "") or "").strip()
+            for sc in getattr(self._state, "scenes", []) or []
+        ]
+        if any(scene_narrations):
+            narration_text = "\n".join(t for t in scene_narrations if t)
+        else:
+            narration_text = self._state.narrations[0] if self._state.narrations else ""
         self._save_narration_txt(narration_text, combined_audio)
         if os.path.exists(combined_audio) and os.path.getsize(combined_audio) > 0:
             logger.info("[Pipeline] Step audio: SKIP (file exists)")
@@ -448,7 +456,14 @@ class AudioStepsMixin:
             return
 
         subtitle_enabled = self._state.subtitle_config.enabled
-        narration_text = self._state.narrations[0] if self._state.narrations else ""
+        scene_narrations = [
+            str(getattr(sc, "narration_text", "") or "").strip()
+            for sc in getattr(self._state, "scenes", []) or []
+        ]
+        if any(scene_narrations):
+            narration_text = "\n".join(t for t in scene_narrations if t)
+        else:
+            narration_text = self._state.narrations[0] if self._state.narrations else ""
 
         logger.info(
             f"[Pipeline] Step subtitle: RUNNING "
@@ -464,7 +479,9 @@ class AudioStepsMixin:
         num_scenes = len(self._state.scenes)
 
         # ── 准备场景文本和时长 ──
-        if num_scenes > 1:
+        if any(scene_narrations):
+            scene_texts = scene_narrations
+        elif num_scenes > 1:
             scene_texts = self._state.narrations[:]
             if len(scene_texts) == 1 and num_scenes > 1:
                 scene_texts = _split_narration_into_scenes(
