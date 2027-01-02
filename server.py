@@ -22,6 +22,7 @@ from web import app_state
 from web.app_state import init_runtime_state
 from web.routes import (
     ws_routes,
+    advanced_media_routes,
     chat_routes,
     comment_routes,
     config_routes,
@@ -343,7 +344,7 @@ _docs_disabled = bool(
 app = FastAPI(
     title="柚创",
     description="有温度的 AI 视频创作伙伴",
-    version="1.3.0",
+    version="1.3.1",
     lifespan=lifespan,
     docs_url=None if _docs_disabled else "/docs",
     redoc_url=None if _docs_disabled else "/redoc",
@@ -438,7 +439,7 @@ async def health_check():
         "ok": True,
         "status": "ok",
         "timestamp": time.time(),
-        "version": "1.3.0",
+        "version": "1.3.1",
         "service": "柚创 AI 视频生成器"
     }
 
@@ -450,6 +451,7 @@ from web.helpers import _build_position, _parse_bg_color, _parse_duration  # noq
 app.include_router(chat_routes.router)
 app.include_router(comment_routes.router)
 app.include_router(tts_routes.router)
+app.include_router(advanced_media_routes.router)
 app.include_router(utility_routes.router)
 app.include_router(preset_routes.router)
 app.include_router(gallery_routes.router)
