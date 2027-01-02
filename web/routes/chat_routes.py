@@ -202,6 +202,18 @@ async def enhance_prompt(request: Request):
         raise HTTPException(status_code=500, detail=f"提示词增强失败: {e}")
 
 
+_STUDIO_HOT_TAGS = [
+    "国风少女", "未来城市", "治愈系猫猫", "电影感风景",
+    "赛博朋克", "水墨山水", "温暖日常", "奇幻森林",
+]
+
+
+@router.get("/api/features/hot-tags")
+async def feature_hot_tags():
+    """创作台热门标签：本地静态返回，避免无意义的外网请求。"""
+    return {"ok": True, "tags": _STUDIO_HOT_TAGS}
+
+
 @router.post("/api/features/feedback")
 async def feature_feedback(request: Request):
     """点赞（保留兼容，实际点赞不处理）。"""

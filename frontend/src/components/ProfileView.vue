@@ -179,7 +179,7 @@
       </div>
     </div>
 
-    <div class="yc-profile-version">柚创 v1.2.6 · Pomelo</div>
+    <div class="yc-profile-version">柚创 v1.2.7 · Pomelo</div>
 
     <ProfileTaskOverlays
       :show-video-manager="showVideoManager"
@@ -642,7 +642,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 
 function hideBrokenImage(e: Event) {
   const el = e.target as HTMLImageElement | null
@@ -1391,6 +1391,13 @@ onMounted(() => {
   loadQueueBudget()
   loadTaskList()
 })
+function handleGlobalEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  document.querySelectorAll<HTMLElement>('.yc-sheet-overlay').forEach((el) => el.click())
+}
+
+onMounted(() => window.addEventListener('keydown', handleGlobalEscape))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalEscape))
 </script>
 
 <style scoped>

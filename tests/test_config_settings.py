@@ -35,7 +35,7 @@ def test_app_settings_defaults():
     assert s.watermark.enabled is False
     assert s.watermark.language == "auto"
     assert s.models == {}
-    assert s.youchuang_domain == "com"
+    assert s.youchuang_domain == "cn"
 
 
 def test_app_settings_type_errors_raise_at_construction():
@@ -175,9 +175,9 @@ def test_get_selected_models_uses_settings(conf_file):
 
 
 def test_get_youchuang_domain_uses_settings(conf_file):
-    assert config.get_youchuang_domain() == "com"
-    conf_file({"youchuang_domain": "cn"})
     assert config.get_youchuang_domain() == "cn"
+    conf_file({"youchuang_domain": "com"})
+    assert config.get_youchuang_domain() == "com"
 
 
 def test_get_workspaces_uses_settings(conf_file, monkeypatch):

@@ -159,7 +159,7 @@ async def generate_image(
         full_prompt = prompt.strip()
 
     task_id = uuid.uuid4().hex[:12]
-    name = creative_name.strip()[:5] if creative_name else (prompt[:5] if prompt else f"image_{task_id}")
+    name = helpers.make_task_display_name(creative_name or prompt, fallback=f"image_{task_id}")
     dir_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{task_id}"
 
     state = SimpleImageTask(

@@ -342,3 +342,11 @@ async def pick_directory():
     if not path:
         return {"ok": False, "path": ""}
     return {"ok": True, "path": path}
+
+
+def make_task_display_name(text: str, fallback: str = "未命名创作", max_len: int = 24) -> str:
+    """生成适合任务列表/详情展示的名称：合并空白并按字符截断，避免只显示半句话。"""
+    cleaned = " ".join((text or "").split())
+    if not cleaned:
+        return fallback
+    return cleaned if len(cleaned) <= max_len else cleaned[: max_len - 1].rstrip() + "…"

@@ -35,6 +35,7 @@ from web.prompts.templates import (
 )
 
 logger = logging.getLogger(__name__)
+make_task_display_name = helpers.make_task_display_name
 
 router = APIRouter(tags=["task-creation"])
 
@@ -294,7 +295,7 @@ async def create_simple_task(
     state = SimpleVideoTask(
         task_id=task_id,
         user_id=user_id,
-        creative_name=creative_name.strip()[:5] if creative_name else original_prompt[:5],
+        creative_name=make_task_display_name(creative_name or original_prompt, fallback=f"video_{task_id}"),
         prompt=stability_prompt,
         mode=video_mode,
         duration=duration,

@@ -115,7 +115,7 @@ class AppSettings(BaseModel):
     watermark: WatermarkSettings = Field(default_factory=WatermarkSettings)
     models: dict[str, str] = Field(default_factory=dict)
     base_urls: dict[str, str] = Field(default_factory=dict)
-    youchuang_domain: str = "com"
+    youchuang_domain: str = "cn"
     # v8.5 对齐：供应商配置（agnes 免费 / infistar 付费 / custom 自定义）
     providers: dict = Field(default_factory=dict)
 

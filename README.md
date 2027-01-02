@@ -6,7 +6,7 @@
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat-square&logo=fastapi&logoColor=white">
   <img alt="Vue" src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white">
-  <img alt="Backend Tests" src="https://img.shields.io/badge/Tests-395%20passed-2e7d32?style=flat-square&logo=pytest&logoColor=white">
+  <img alt="Backend Tests" src="https://img.shields.io/badge/Tests-pytest-2e7d32?style=flat-square&logo=pytest&logoColor=white">
   <a href="https://github.com/Pomelo8023/youchuang/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Pomelo8023/youchuang/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6?style=flat-square">
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Pomelo8023/youchuang/releases/latest"><img alt="Download Windows EXE" src="https://img.shields.io/badge/Download-Windows%20EXE%20%E2%80%94%20%E5%85%8D%E5%AE%89%E8%A3%85%E5%8D%B3%E7%94%A8-7A9B7A?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/Pomelo8023/youchuang/releases/tag/v1.2.6-android"><img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK%20%28arm64%29-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="https://github.com/Pomelo8023/youchuang/releases/tag/v1.2.7-android"><img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK%20%28arm64%29-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
   <a href="https://github.com/Pomelo8023/youchuang"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/Pomelo8023/youchuang?style=for-the-badge&logo=github&color=E89A5E"></a>
 </p>
 
@@ -288,7 +288,7 @@ npm run build:check  # 类型检查 + 生产构建，输出到 ../static
 <a id="android"></a>
 ## 🤖 Android APK（独立运行版）
 
-可直接下载 [v1.2.6 Android APK](https://github.com/Pomelo8023/youchuang/releases/tag/v1.2.6-android)（`youchuang-v1.2.6-arm64-release.apk`，仅 `arm64-v8a`，Android 9+）。
+可直接下载 [v1.2.7 Android APK](https://github.com/Pomelo8023/youchuang/releases/tag/v1.2.7-android)（`youchuang-v1.2.7-arm64-release.apk`，仅 `arm64-v8a`，Android 9+）。
 
 APK 已内置 Python/FastAPI/uvicorn 后端、WebView 前端与 FFmpeg，首次启动完成初始化后在「我的 → 密钥管理」填入 Key 即可独立使用，不依赖电脑或远程服务器。Release 版已开启代码压缩、`allowBackup=false`、`usesCleartextTraffic=false`、Android Keystore 配置加密和每次启动随机生成的本机接口 Token。
 
